@@ -1,0 +1,82 @@
+<form class="grid grid-cols-1 gap-5 m-12" data-bs-validate novalidate>
+   <div class="form-group">
+      <label class="form-label">Vos informations personnelles</label>
+      <div class="grid gap-5">
+         <div class="form-field md:g-col-6">
+            <label for="prenom" class="form-label">Prénom</label>
+            <input type="text" class="form-control" id="prenom" required aria-describedby="prenomFeedback" placeholder="Jean" required>
+            <div id="prenomFeedback" class="invalid-feedback">Veuillez entrer votre prénom</div>
+         </div>
+         <div class="form-field md:g-col-6">
+            <label for="nom" class="form-label">Nom</label>
+            <input type="text" class="form-control" id="nom" aria-describedby="nomFeedback" required placeholder="Dupont" required>
+            <div id="nomFeedback" class="invalid-feedback">Veuillez entrer votre nom de famille</div>
+         </div>
+      </div>
+      <div class="grid gap-5">
+         <div class="form-field mb-1 md:g-col-6">
+            <label for="email" class="form-label">Email</label>
+            <input type="email" id="email" class="form-control" name="email" placeholder="Entrez votre email" required>
+            <div id="emailFeedback" class="invalid-feedback">Veuillez entrer un email valide</div>
+            </div>
+         </div>
+      </div>
+   </div>
+
+   <label class="form-label">Les informations de la prestation</label>
+   <div class="grid gap-5">
+      <div class="date-picker-container">
+         <label for="datepickerMinMax" class="form-label md:g-col-2">Date de la prestation</label>
+         <input type="text" class="form-control w-12" id="datepickerMinMax" data-bs-toggle="datepicker" autocomplete="off" data-bs-date-min=Date.now() placeholder="Choisissez la date" required>
+      </div>
+      <div class="form-field md:g-col-12">
+         <label for="adresse" class="form-label">Adresse</label>
+         <input type="text" class="form-control" id="adresse" required aria-describedby="adresseFeedback" placeholder="123 Rue de la Paix" required>
+         <div id="adresseFeedback" class="invalid-feedback">Veuillez entrer une adresse</div>
+      </div>
+      <div class="form-field md:g-col-6">
+         <label for="ville" class="form-label">Ville</label>
+         <input type="text" class="form-control" id="ville" required aria-describedby="villeFeedback" placeholder="Paris" required>
+         <div id="villeFeedback" class="invalid-feedback">Veuillez entrer une ville</div>
+      </div>
+      <div class="form-field md:g-col-2">
+         <label for="code_postal" class="form-label">Code postal</label>
+         <input type="text" class="form-control" id="code_postal" required aria-describedby="code_postalFeedback" placeholder="75001" required>
+         <div id="code_postalFeedback" class="invalid-feedback">Veuillez entrer un code postal</div>
+      </div>
+      <div class="form-field md:g-col-4">
+         <label for="pays" class="form-label">Pays</label>
+         <input type="text" class="form-control" id="pays" required aria-describedby="paysFeedback" placeholder="France" required>
+         <div id="paysFeedback" class="invalid-feedback">Veuillez entrer un pays</div>
+      </div>
+      <div class="form-field md:g-col-4">
+         <label for="telephone" class="form-label">Numéro de téléphone</label>
+         <input type="text" class="form-control" id="telephone" required aria-describedby="telephoneFeedback" placeholder="01 23 45 67 89" required>
+         <div id="telephoneFeedback" class="invalid-feedback">Veuillez entrer un numéro de téléphone</div>
+      </div>
+   </div>
+
+   <div class="form-field">
+      <div class="grid gap-5">
+         <div class="menu-select-container md:g-col-3">
+            <label for="fieldSelect" class="form-label">Menu</label>
+            <select class="form-control" id="fieldSelect">
+               <option selected>Choisissez votre menu</option>
+               <option value="noel">Noël</option>
+               <option value="pâques">Pâques</option>
+               <option value="classique">Classique</option>
+            </select>
+         </div>
+
+            <div class="nombre-de-convives-range-container md:g-col-8">
+               <label for="nombreDeConvives" class="form-label">Nombre de convives</label>
+               <div class="form-range theme-warning position-relative" data-bs-bubble>
+                  <input type="range" class="form-range-input" id="nombreDeConvives" min="10" max="50" value="10" step="1">
+               </div>
+               <small class="form-text">Sélectionez le nombre de convives.</small>
+            </div>
+      </div>
+   </div>
+
+   <button class="btn-outline theme-warning justify-self-start" type="submit">Submit form</button>
+</form>

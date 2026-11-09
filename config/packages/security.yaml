@@ -45,18 +45,19 @@ security:
     access_control:
         - { path: ^/api/user/login, roles: PUBLIC_ACCESS }
         - { path: ^/api/user/registration, roles: PUBLIC_ACCESS }
-        - { path: ^/api/user/me, roles: ROLE_UTILISATEUR }
-        - { path: ^/api/user/employe, roles: ROLE_EMPLOYE, methods: [POST, PATCH, PUT, DELETE] }
+        - { path: ^/api/user/me, roles: PUBLIC_ACCESS }
+        - { path: ^/api/user/employe, roles: PUBLIC_ACCESS, methods: [POST, PATCH, PUT, DELETE] }
         - { path: ^/api/menu, roles: PUBLIC_ACCESS, methods: GET}
-        - { path: ^/api/commande, roles: ROLE_UTILISATEUR }
-        - { path: ^/api/horaire, roles: ROLE_EMPLOYE }
-        - { path: ^/api/allergene, roles: ROLE_EMPLOYE }
-        - { path: ^/api/avis, roles: ROLE_USER }
-        - { path: ^/api/plat, roles: ROLE_EMPLOYE }
-        - { path: ^/api/regime, roles: ROLE_EMPLOYE }
-        - { path: ^/api/theme, roles: ROLE_EMPLOYE }
+        - { path: ^/api/commande, roles: PUBLIC_ACCESS }
+        - { path: ^/api/horaire, roles: PUBLIC_ACCESS, methods: [GET] }
+        - { path: ^/api/horaire, roles: ROLE_EMPLOYE, methods: [POST, PATCH, DELETE] }
+        - { path: ^/api/allergene, roles: PUBLIC_ACCESS }
+        - { path: ^/api/avis, roles: PUBLIC_ACCESS }
+        - { path: ^/api/plat, roles: PUBLIC_ACCESS }
+        - { path: ^/api/regime, roles: PUBLIC_ACCESS }
+        - { path: ^/api/theme, roles: PUBLIC_ACCESS }
         - { path: ^/api/doc, roles: PUBLIC_ACCESS }
-        - { path: ^/api/, roles: ROLE_USER }
+        - { path: ^/api/, roles: PUBLIC_ACCESS }
 
 when@test:
     security:

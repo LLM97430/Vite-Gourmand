@@ -18528,4 +18528,8 @@ h1, h2, h3, h4, h5, h6, p {
 
 .card {
   margin-block-start: 1rem;
+}
+
+.form-range {
+  position: relative; /* indispensable */
 }/*# sourceMappingURL=main.css.map */
