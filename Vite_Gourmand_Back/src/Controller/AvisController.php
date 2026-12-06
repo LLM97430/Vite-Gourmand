@@ -17,7 +17,6 @@ use OpenApi\Attributes as OA;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
-#[Route('/api/commande/{id}/avis', name: 'app_avis_')]
 final class AvisController extends AbstractController
 {
     public function __construct(
@@ -30,7 +29,8 @@ final class AvisController extends AbstractController
     {
     }
     
-    #[Route(name:'new', methods:['POST'])]
+
+    #[Route('/api/commande/{id}/avis', name:'app_avis_new', methods:['POST'])]
         #[OA\Post(
         path:"/api/commande/{id}/avis",
         summary:"Ajouter un avis",
@@ -57,7 +57,7 @@ final class AvisController extends AbstractController
         responses: [
             new OA\Response(
                 response:201,
-                description:"Horaire créé avec succès",
+                description:"Avis créé avec succès",
                 content: new OA\JsonContent(
                 properties: [
                     new OA\Property(
@@ -82,11 +82,25 @@ final class AvisController extends AbstractController
     )]
 
     public function new(int $id, Request $request, #[CurrentUser()] ?Utilisateur $utilisateur): Response {
+        $commande = $this->commandeRepository->find($id);
+
         if (!$utilisateur) { //S'assurer que l'utilisateur est bien connecté
         return $this->json(['message' => 'Authentification requise.'], Response::HTTP_UNAUTHORIZED);
         }
 
-        $commande = $this->commandeRepository->find($id);
+        if (!$commande) { //Vérifier que la commande existe bien
+            return $this->json(['message' => 'Cette commande n\'existe pas.'], Response::HTTP_NOT_FOUND);
+        }
+
+        if ($commande->getUtilisateur() !== $utilisateur) {
+            return $this->json(['message' => 'Vous n\'êtes pas à l\'origine de cette commande.'], Response::HTTP_FORBIDDEN); //Vérifier que l'utilisateur est bien celui qui a passé la commande
+        }
+
+        if(!in_array($commande->getStatut(), ["livré", 'en attente de retour du matériel', "terminée"])) {
+            return $this->json(['message' => 'Votre commande n\'a pas encore été livrée.'], Response::HTTP_FORBIDDEN); //Vérifier que la commande a bien été livrée
+        }
+
+
         $avis = $this->serializer->deserialize($request->getContent(), Avis::class, 'json', [
             AbstractNormalizer::ATTRIBUTES => ['note', 'description'] // Bloque la modification de 'statut'
         ]
@@ -101,57 +115,21 @@ final class AvisController extends AbstractController
         $avis->setCommande($commande);
         $avis->setStatut("Votre avis est en attente de validation");
 
-        //S'assurer que la commande existe bien
-        if (!$commande) { //Vérifier que la commande existe bien
-            return $this->json(['message' => 'Cette commande n\'existe pas.'], Response::HTTP_NOT_FOUND);
-        }
-
-        if ($commande->getUtilisateur() !== $utilisateur) {
-            return $this->json(['message' => 'Vous n\'êtes pas à l\'origine de cette commande.'], Response::HTTP_FORBIDDEN); //Vérifier que l'utilisateur est bien celui qui a passé la commande
-        }
-
-        if(!in_array($commande->getStatut(), ["livré", 'en attente de retour du matériel', "terminée"])) {
-            return $this->json(['message' => 'Votre commande n\'a pas encore été livrée.'], Response::HTTP_FORBIDDEN); //Vérifier que la commande a bien été livrée
-        }
 
         $this->manager->persist($avis);
         $this->manager->flush();
 
-        return $this->json($avis, Response::HTTP_CREATED);
+        return $this->json($avis, Response::HTTP_CREATED, [], ['groups' => ['avis:read']]);
     }
 
-    #[Route('/{avisid}', name:'show', methods:['GET'])]
+    #[Route('/api/commande/{id}/avis/{avisid}', name:'app_avis_show', methods:['GET'])]
         #[OA\Get(
         path:"/api/commande/{id}/avis/{avisid}",
         summary:"Afficher un avis",
-        requestBody: new OA\RequestBody(
-            required:true,
-            description:"Afficher la note, la description et le menu d'un avis",
-            content: new OA\JsonContent(
-                properties: [
-                    new OA\Property(
-                        property:'note',
-                        type:"string",
-                        example:"10"
-                    ),
-                    new OA\Property(
-                        property:'description',
-                        type:"string",
-                        example:"Ce menu est parfait de l'entrée au dessert !"
-                    ),
-                    new OA\Property(
-                        property:'menu',
-                        type:"string",
-                        example:"Noël"
-                    )
-                ],
-                type:'object'
-            )
-        ),
 
         responses: [
             new OA\Response(
-                response:201,
+                response:200,
                 description:"Avis affiché avec succès",
                 content: new OA\JsonContent(
                 properties: [
@@ -181,19 +159,19 @@ final class AvisController extends AbstractController
         ]
     )]
 
-    public function show(int $avisid): Response {
-        $avis = $this->avis->find($avisid);
+    public function show(int $id, int $avisid): Response {
+    $avis = $this->avis->find($avisid);
 
-        if(!$avis) {
+        if(!$avis || $avis->getCommande()?->getId() !== $id) {
             return $this->json(['message' => 'Aucun avis trouvé'], Response::HTTP_NOT_FOUND);
         }
 
-        return $this->json($avis, Response::HTTP_OK);
+        return $this->json($avis, Response::HTTP_OK, [], ['groups' => ['avis:read']]);
     }
 
-    #[Route('/{avisid}', name:'edit', methods:['PATCH'])]        
+    #[Route('/api/commande/{id}/avis/{avisid}', name:'app_avis_edit', methods:['PATCH'])]        
         #[OA\Patch(
-            path:"/api/commande/{id}/avis/{id}",
+            path:"/api/commande/{id}/avis/{avisid}",
             summary:"Actualiser un avis",
             requestBody: new OA\RequestBody(
                 required:true,
@@ -257,7 +235,7 @@ final class AvisController extends AbstractController
             ]
         )]
     
-    public function edit(int $avisid, Request $request, #[CurrentUser] ?Utilisateur $utilisateur) {
+    public function edit(int $id,int $avisid, Request $request, #[CurrentUser] ?Utilisateur $utilisateur) {
 
         if (!$utilisateur) {
             return $this->json(['message' => 'Authentification requise.'], Response::HTTP_UNAUTHORIZED);
@@ -265,7 +243,7 @@ final class AvisController extends AbstractController
 
         $avis = $this->avis->find($avisid);
 
-        if(!$avis) {
+        if(!$avis || $avis->getCommande()?->getId() !== $id) {
             return $this->json(['message' => 'Aucun avis trouvé'], Response::HTTP_NOT_FOUND);
         }
 
@@ -286,30 +264,17 @@ final class AvisController extends AbstractController
 
         $this->manager->flush();
 
-        return $this->json($avis, Response::HTTP_OK);
+        return $this->json($avis, Response::HTTP_OK, [], ['groups' => ['avis:read']]);
     }
 
-    #[Route('/{avisid}', name: 'delete', methods:['DELETE'])]
+    #[Route('/api/commande/{id}/avis/{avisid}', name: 'app_avis_delete', methods:['DELETE'])]
         #[OA\Delete(
-        path:"/api/commande/{id}/avis/{id}",
+        path:"/api/commande/{id}/avis/{avisid}",
         summary:"Supprimer un avis",
-        requestBody: new OA\RequestBody(
-            required:true,
-            description:"Supprimer l'avis d'une commande",
-            content: new OA\JsonContent(
-                properties: [
-                    new OA\Property(
-                        property:'id',
-                        type:"int",
-                        example:"1"
-                    )                ],
-                type:'object'
-            )
-        ),
 
         responses: [
             new OA\Response(
-                response:201,
+                response:200,
                 description:"Avis supprimé avec succès",
             ),
             new OA\Response(
@@ -320,7 +285,7 @@ final class AvisController extends AbstractController
     )]
 
 
-    public function delete(int $avisid, #[CurrentUser] ?Utilisateur $utilisateur): Response 
+    public function delete(int $id, int $avisid, #[CurrentUser] ?Utilisateur $utilisateur): Response 
     {
 
         if (!$utilisateur) {
@@ -329,8 +294,8 @@ final class AvisController extends AbstractController
         
         $avis = $this->avis->find($avisid);
     
-        if(!$avis) {
-        return $this->json(['message' => 'Aucun avis trouvé'], Response::HTTP_NOT_FOUND);
+        if(!$avis || $avis->getCommande()?->getId() !== $id) {
+            return $this->json(['message' => 'Aucun avis trouvé'], Response::HTTP_NOT_FOUND);
         }
 
 
@@ -342,5 +307,57 @@ final class AvisController extends AbstractController
         $this->manager->remove($avis);
         $this->manager->flush();
         return $this->json(['message'=>'Avis supprimé avec succès'], Response::HTTP_OK);
+    }
+
+
+    #[Route('/api/avis', name:'app_avis_list', methods:['GET'])]
+        #[OA\Get(
+            path:"/api/avis",
+            summary:"Afficher la liste des avis",
+
+            responses: [
+                new OA\Response(
+                    response:201,
+                    description:"Avis affiché avec succès",
+                    content: new OA\JsonContent(
+                        type:"array",
+                        items: new OA\Items(
+                            properties: [
+                                new OA\Property(
+                                    property:'jour',
+                                    type:"string",
+                                    example:"Lundi"
+                                ),
+                                new OA\Property(
+                                    property:'description',
+                                    type:"string",
+                                    example:"Ce menu est parfait de l'entrée au dessert !"
+                                ),
+                                new OA\Property(
+                                    property:'menu',
+                                    type:"string",
+                                    example:"Noël"
+                                )
+                            ],
+                            type:"object"
+                        ),
+                    ),
+                ),
+                new OA\Response(
+                    response:404,
+                    description:"Aucun avis trouvé.",
+                )
+            ]
+        )]
+
+    public function list(): Response 
+    {
+        $avis = $this->avis->findBy(['statut' => 'validé']);
+
+        if(count($avis) === 0) {
+            return $this->json(['message' => 'Aucun avis trouvé'], Response::HTTP_NOT_FOUND);
+        }
+
+        return $this->json($avis, Response::HTTP_OK, [], ['groups' => ['avis:read']]);
     }
 }
