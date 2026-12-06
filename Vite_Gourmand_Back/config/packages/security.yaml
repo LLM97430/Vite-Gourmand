@@ -47,12 +47,14 @@ security:
         - { path: ^/api/user/registration, roles: PUBLIC_ACCESS }
         - { path: ^/api/user/me, roles: PUBLIC_ACCESS }
         - { path: ^/api/user/employe, roles: PUBLIC_ACCESS, methods: [POST, PATCH, PUT, DELETE] }
-        - { path: ^/api/menu, roles: PUBLIC_ACCESS, methods: GET}
+        - { path: ^/api/menu/, roles: PUBLIC_ACCESS, methods: GET}
+        - { path: ^/api/menu/, roles: ROLE_EMPLOYE, methods: [POST, PATCH, DELETE]}
         - { path: ^/api/commande, roles: PUBLIC_ACCESS }
         - { path: ^/api/horaire, roles: PUBLIC_ACCESS, methods: [GET] }
         - { path: ^/api/horaire, roles: ROLE_EMPLOYE, methods: [POST, PATCH, DELETE] }
         - { path: ^/api/allergene, roles: PUBLIC_ACCESS }
-        - { path: ^/api/avis, roles: PUBLIC_ACCESS }
+        - { path: ^/api/menu/, roles: PUBLIC_ACCESS, methods: GET}
+        - { path: ^/api/menu/, roles: ROLE_UTILISATEUR, methods: [POST, PATCH, DELETE]}
         - { path: ^/api/plat, roles: PUBLIC_ACCESS }
         - { path: ^/api/regime, roles: PUBLIC_ACCESS }
         - { path: ^/api/theme, roles: PUBLIC_ACCESS }

@@ -235,13 +235,17 @@ final class AvisController extends AbstractController
             ]
         )]
     
-    public function edit(int $avisid, Request $request) {
+    public function edit(int $avisid, Request $request, #[CurrentUser] ?Utilisateur $utilisateur) {
         $avis = $this->avis->find($avisid);
 
         if(!$avis) {
             return $this->json(['message' => 'Aucun avis trouvé'], Response::HTTP_NOT_FOUND);
         }
 
+        //Empêcher la modification d'un avis qui n'a pas été créé par l'utilisateur
+        if($avis->getUtilisateur() !== $utilisateur) {
+            return $this->json(['message' => "Accès refusé. Vous n'êtes pas l'auteur de cet avis."]);
+        }
 
         $this->serializer->deserialize($request->getContent(), Avis::class, 'json', [AbstractNormalizer::OBJECT_TO_POPULATE=>$avis]);
 
@@ -282,12 +286,17 @@ final class AvisController extends AbstractController
     )]
 
 
-    public function delete(int $avisid): Response 
+    public function delete(int $avisid, #[CurrentUser] ?Utilisateur $utilisateur): Response 
     {
         $avis = $this->avis->find($avisid);
     
         if(!$avis) {
         return $this->json(['message' => 'Aucun avis trouvé'], Response::HTTP_NOT_FOUND);
+        }
+
+        //Vérifier que l'utilisateur a les droits de suppression de l'avis en cours de consultation
+        if($avis->getUtilisateur() !== $utilisateur) {
+            return $this->json(['message' => "Accès refusé. Vous n'êtes pas le créateur de cet avis."]);
         }
         
         $this->manager->remove($avis);
