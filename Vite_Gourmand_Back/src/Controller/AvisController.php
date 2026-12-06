@@ -162,7 +162,7 @@ final class AvisController extends AbstractController
     public function show(int $id, int $avisid): Response {
     $avis = $this->avis->find($avisid);
 
-        if(!$avis || $avis->getCommande()?->getId() !== $id) {
+        if(!$avis || $avis->getCommande()?->getNumeroCommande() !== $id) {
             return $this->json(['message' => 'Aucun avis trouvé'], Response::HTTP_NOT_FOUND);
         }
 
@@ -243,7 +243,7 @@ final class AvisController extends AbstractController
 
         $avis = $this->avis->find($avisid);
 
-        if(!$avis || $avis->getCommande()?->getId() !== $id) {
+        if(!$avis || $avis->getCommande()?->getNumeroCommande() !== $id) {
             return $this->json(['message' => 'Aucun avis trouvé'], Response::HTTP_NOT_FOUND);
         }
 
@@ -294,7 +294,7 @@ final class AvisController extends AbstractController
         
         $avis = $this->avis->find($avisid);
     
-        if(!$avis || $avis->getCommande()?->getId() !== $id) {
+        if(!$avis || $avis->getCommande()?->getNumeroCommande() !== $id) {
             return $this->json(['message' => 'Aucun avis trouvé'], Response::HTTP_NOT_FOUND);
         }
 
@@ -324,9 +324,9 @@ final class AvisController extends AbstractController
                         items: new OA\Items(
                             properties: [
                                 new OA\Property(
-                                    property:'jour',
-                                    type:"string",
-                                    example:"Lundi"
+                                    property:'note',
+                                    type:"integer",
+                                    example:5
                                 ),
                                 new OA\Property(
                                     property:'description',
@@ -334,7 +334,17 @@ final class AvisController extends AbstractController
                                     example:"Ce menu est parfait de l'entrée au dessert !"
                                 ),
                                 new OA\Property(
-                                    property:'menu',
+                                    property:'status',
+                                    type:"string",
+                                    example:"Noël"
+                                ),
+                                new OA\Property(
+                                    property:'utilisateur',
+                                    type:"string",
+                                    example:"Noël"
+                                ),
+                                new OA\Property(
+                                    property:'commande',
                                     type:"string",
                                     example:"Noël"
                                 )

@@ -45,7 +45,8 @@ class Avis
     private ?Utilisateur $utilisateur = null;
 
     #[ORM\ManyToOne(inversedBy: 'avis')]
-    #[ORM\JoinColumn(nullable: false)]
+    #[ORM\JoinColumn(referencedColumnName: 'numero_commande', nullable: false)]
+    #[Groups(['avis:read'])]
     private ?Commande $commande = null;
 
     public function getId(): ?int
