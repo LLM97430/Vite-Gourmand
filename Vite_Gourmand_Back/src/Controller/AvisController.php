@@ -15,6 +15,7 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Serializer\SerializerInterface;
 use OpenApi\Attributes as OA;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
+use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 #[Route('/api/commande/{id}/avis', name: 'app_avis_')]
 final class AvisController extends AbstractController
@@ -23,7 +24,8 @@ final class AvisController extends AbstractController
         private CommandeRepository $commandeRepository,
         private SerializerInterface $serializer,
         private EntityManagerInterface $manager,
-        private AvisRepository $avis
+        private AvisRepository $avis,
+        private ValidatorInterface $validator,
     )
     {
     }
@@ -80,16 +82,36 @@ final class AvisController extends AbstractController
     )]
 
     public function new(int $id, Request $request, #[CurrentUser()] ?Utilisateur $utilisateur): Response {
+        if (!$utilisateur) { //S'assurer que l'utilisateur est bien connecté
+        return $this->json(['message' => 'Authentification requise.'], Response::HTTP_UNAUTHORIZED);
+        }
+
         $commande = $this->commandeRepository->find($id);
-        $avis = $this->serializer->deserialize($request->getContent(), type: Avis::class, format:'json');
+        $avis = $this->serializer->deserialize($request->getContent(), Avis::class, 'json', [
+            AbstractNormalizer::ATTRIBUTES => ['note', 'description'] // Bloque la modification de 'statut'
+        ]
+        );
+
+        $errors = $this->validator->validate($avis);
+        if (count($errors) > 0) {
+            return $this->json($errors, Response::HTTP_BAD_REQUEST);
+        }
 
         $avis->setUtilisateur($utilisateur);
         $avis->setCommande($commande);
         $avis->setStatut("Votre avis est en attente de validation");
 
         //S'assurer que la commande existe bien
-        if (!$commande) {
+        if (!$commande) { //Vérifier que la commande existe bien
             return $this->json(['message' => 'Cette commande n\'existe pas.'], Response::HTTP_NOT_FOUND);
+        }
+
+        if ($commande->getUtilisateur() !== $utilisateur) {
+            return $this->json(['message' => 'Vous n\'êtes pas à l\'origine de cette commande.'], Response::HTTP_FORBIDDEN); //Vérifier que l'utilisateur est bien celui qui a passé la commande
+        }
+
+        if(!in_array($commande->getStatut(), ["livré", 'en attente de retour du matériel', "terminée"])) {
+            return $this->json(['message' => 'Votre commande n\'a pas encore été livrée.'], Response::HTTP_FORBIDDEN); //Vérifier que la commande a bien été livrée
         }
 
         $this->manager->persist($avis);
@@ -236,6 +258,11 @@ final class AvisController extends AbstractController
         )]
     
     public function edit(int $avisid, Request $request, #[CurrentUser] ?Utilisateur $utilisateur) {
+
+        if (!$utilisateur) {
+            return $this->json(['message' => 'Authentification requise.'], Response::HTTP_UNAUTHORIZED);
+        }
+
         $avis = $this->avis->find($avisid);
 
         if(!$avis) {
@@ -244,12 +271,19 @@ final class AvisController extends AbstractController
 
         //Empêcher la modification d'un avis qui n'a pas été créé par l'utilisateur
         if($avis->getUtilisateur() !== $utilisateur) {
-            return $this->json(['message' => "Accès refusé. Vous n'êtes pas l'auteur de cet avis."]);
+            return $this->json(['message' => "Accès refusé. Vous n'êtes pas l'auteur de cet avis."], Response::HTTP_FORBIDDEN);
         }
 
-        $this->serializer->deserialize($request->getContent(), Avis::class, 'json', [AbstractNormalizer::OBJECT_TO_POPULATE=>$avis]);
+        $this->serializer->deserialize($request->getContent(), Avis::class, 'json', [
+            AbstractNormalizer::OBJECT_TO_POPULATE=>$avis,
+            AbstractNormalizer::ATTRIBUTES => ['note', 'description'] // Bloque la modification de 'statut'
+            ]);
 
-        $this->manager->persist($avis);
+        $errors = $this->validator->validate($avis);
+        if (count($errors) > 0) {
+            return $this->json($errors, Response::HTTP_BAD_REQUEST);
+        }
+
         $this->manager->flush();
 
         return $this->json($avis, Response::HTTP_OK);
@@ -288,15 +322,21 @@ final class AvisController extends AbstractController
 
     public function delete(int $avisid, #[CurrentUser] ?Utilisateur $utilisateur): Response 
     {
+
+        if (!$utilisateur) {
+            return $this->json(['message' => 'Authentification requise.'], Response::HTTP_UNAUTHORIZED);
+        }
+        
         $avis = $this->avis->find($avisid);
     
         if(!$avis) {
         return $this->json(['message' => 'Aucun avis trouvé'], Response::HTTP_NOT_FOUND);
         }
 
+
         //Vérifier que l'utilisateur a les droits de suppression de l'avis en cours de consultation
         if($avis->getUtilisateur() !== $utilisateur) {
-            return $this->json(['message' => "Accès refusé. Vous n'êtes pas le créateur de cet avis."]);
+            return $this->json(['message' => "Accès refusé. Vous n'êtes pas le créateur de cet avis."], Response::HTTP_FORBIDDEN);
         }
         
         $this->manager->remove($avis);
