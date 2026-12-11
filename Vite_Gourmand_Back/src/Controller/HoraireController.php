@@ -13,6 +13,8 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
 use Symfony\Component\Serializer\SerializerInterface;
 use OpenApi\Attributes as OA; 
+use Symfony\Component\Validator\Validator\ValidatorInterface;
+
 
 
 #[Route('/api/horaire', name: 'app_horaire_')]
@@ -21,6 +23,7 @@ final class HoraireController extends AbstractController
     public function __construct(
         private EntityManagerInterface $manager,
         private SerializerInterface $serializer,
+        private ValidatorInterface $validator,
         ) 
     {
     }
@@ -93,6 +96,14 @@ final class HoraireController extends AbstractController
                 AbstractNormalizer::ATTRIBUTES => ['jour', 'heureOuverture', 'heureFermeture'] // Autorise uniquement la création de 'jour', 
             ]
         );
+
+        $errors = $this->validator->validate($horaire);
+
+        if(count($errors) > 0) {
+            $errorsString = (string) $errors;
+
+            return new JsonResponse($errorsString, Response::HTTP_BAD_REQUEST);
+        }
 
         $this->manager->persist($horaire);
         $this->manager->flush();
@@ -259,6 +270,14 @@ final class HoraireController extends AbstractController
                 AbstractNormalizer::ATTRIBUTES => ['jour', 'heureOuverture', 'heureFermeture'] // Autorise la modification de jour, heureOuverture et heureFermeture uniquement
                 ]
             );
+
+        $errors = $this->validator->validate($horaire);
+
+        if(count($errors) > 0) {
+            $errorsString = (string) $errors;
+
+            return new JsonResponse($errorsString, Response::HTTP_BAD_REQUEST);
+        }
 
             $this->manager->flush();
 

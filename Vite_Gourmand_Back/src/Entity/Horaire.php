@@ -4,6 +4,10 @@ namespace App\Entity;
 
 use App\Repository\HoraireRepository;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Mapping\ClassMetadata;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
+
 
 #[ORM\Entity(repositoryClass: HoraireRepository::class)]
 class Horaire
@@ -62,4 +66,32 @@ class Horaire
 
         return $this;
     }
+
+    public static function loadValidatorMetadata(ClassMetadata $metadata): void
+    {
+        $metadata->addPropertyConstraint('jour', new Assert\NotBlank());
+        $metadata->addPropertyConstraint('jour', new Assert\Choice(
+            choices : ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'],
+            message : 'Le jour doit être un jour de la semaine valide.',
+        ));
+        $metadata->addPropertyConstraint('heureOuverture', new Assert\NotBlank());
+        $metadata->addPropertyConstraint('heureFermeture', new Assert\NotBlank());
+        $metadata->addPropertyConstraint('heureOuverture', new Assert\Regex(
+            pattern: '/^(?:[01]\d|2[0-3])h[0-5]\d$/',
+            message: 'L\'heure d\'ouverture doit être au format HHhMM (24 heures).'
+        ));
+        $metadata->addPropertyConstraint('heureFermeture', new Assert\Regex(
+            pattern: '/^(?:[01]\d|2[0-3])h[0-5]\d$/',
+            message: 'L\'heure de fermeture doit être au format HHhMM (24 heures).'
+        ));
+    }
+
+    #[Assert\Callback]
+        public function validateHeures(ExecutionContextInterface $context, $payload) {
+            if ($this->heureOuverture >= $this->heureFermeture) {
+                $context->buildViolation('L\'heure d\'ouverture doit être inférieure à l\'heure de fermeture.')
+                    ->atPath('heureOuverture')
+                    ->addViolation();
+            }
+        }
 }
