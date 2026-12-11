@@ -10,6 +10,9 @@ security:
             entity:
                 class: App\Entity\Utilisateur
                 property: email
+    
+    role_hierarchy:
+        ROLE_ADMIN:       ROLE_EMPLOYE
 
     firewalls:
         dev:
@@ -18,10 +21,10 @@ security:
             security: false
 
         login:
-            pattern: ^/api/user/login
+            pattern: ^/api/account/login
             stateless: true
             json_login:
-                check_path: /api/user/login
+                check_path: /api/account/login
                 username_path: email
                 password_path: password
 
@@ -43,18 +46,18 @@ security:
 
     # Note: Only the *first* matching rule is applied
     access_control:
-        - { path: ^/api/user/login, roles: PUBLIC_ACCESS }
-        - { path: ^/api/user/registration, roles: PUBLIC_ACCESS }
-        - { path: ^/api/user/me, roles: PUBLIC_ACCESS }
-        - { path: ^/api/user/employe, roles: PUBLIC_ACCESS, methods: [POST, PATCH, PUT, DELETE] }
+        - { path: ^/api/account/login, roles: PUBLIC_ACCESS }
+        - { path: ^/api/account/registration, roles: PUBLIC_ACCESS }
+        - { path: ^/api/account/me, roles: PUBLIC_ACCESS }
+        - { path: ^/api/account/employe, roles: PUBLIC_ACCESS, methods: [POST, PATCH, PUT, DELETE] }
         - { path: ^/api/menu/, roles: PUBLIC_ACCESS, methods: GET}
         - { path: ^/api/menu/, roles: ROLE_EMPLOYE, methods: [POST, PATCH, DELETE]}
         - { path: ^/api/commande, roles: PUBLIC_ACCESS }
-        - { path: ^/api/horaire, roles: PUBLIC_ACCESS, methods: [GET] }
-        - { path: ^/api/horaire, roles: ROLE_EMPLOYE, methods: [POST, PATCH, DELETE] }
+        - { path: ^/api/horaire(/|$), roles: PUBLIC_ACCESS, methods: [GET] }
+        - { path: ^/api/horaire(/|$), roles: ROLE_EMPLOYE, methods: [POST, PATCH, DELETE] }
         - { path: ^/api/allergene, roles: PUBLIC_ACCESS }
         - { path: ^/api/menu/, roles: PUBLIC_ACCESS, methods: GET}
-        - { path: ^/api/menu/, roles: ROLE_UTILISATEUR, methods: [POST, PATCH, DELETE]}
+        - { path: ^/api/menu/, roles: ROLE_USER, methods: [POST, PATCH, DELETE]}
         - { path: ^/api/plat, roles: PUBLIC_ACCESS }
         - { path: ^/api/regime, roles: PUBLIC_ACCESS }
         - { path: ^/api/theme, roles: PUBLIC_ACCESS }
