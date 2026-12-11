@@ -251,7 +251,7 @@ final class HoraireController extends AbstractController
 
             $this->manager->flush();
 
-            return new JsonResponse($horaire, Response::HTTP_OK);
+            return $this->json($horaire, Response::HTTP_OK);
         }
 
         return new JsonResponse(null, Response::HTTP_NOT_FOUND);
