@@ -108,7 +108,7 @@ final class HoraireController extends AbstractController
         $this->manager->persist($horaire);
         $this->manager->flush();
     
-        return $this->json($horaire, Response::HTTP_CREATED);
+        return $this->json($horaire, Response::HTTP_CREATED, [], ['groups' => ['horaire:read']]);
     }
 
     #[Route('/{id}', name: 'show', methods: ['GET'])]
@@ -185,7 +185,7 @@ final class HoraireController extends AbstractController
             return $this->json(['message' => 'Aucun horaire trouvé'], Response::HTTP_NOT_FOUND);
         }
 
-        return $this->json($horaire, Response::HTTP_OK);
+        return $this->json($horaire, Response::HTTP_OK, [], ['groups' => ['horaire:read']]);
     }
 
     #[Route('/{id}', name: 'edit', methods: ['PATCH'])]
@@ -281,7 +281,7 @@ final class HoraireController extends AbstractController
 
             $this->manager->flush();
 
-            return $this->json($horaire, Response::HTTP_OK);
+            return $this->json($horaire, Response::HTTP_OK, [], ['groups' => ['horaire:read']]);
         }
 
         return new JsonResponse(null, Response::HTTP_NOT_FOUND);

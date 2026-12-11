@@ -7,6 +7,8 @@ use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
 use Symfony\Component\Validator\Mapping\ClassMetadata;
 use Symfony\Component\Validator\Context\ExecutionContextInterface;
+use Symfony\Component\Serializer\Attribute\Groups;
+
 
 
 #[ORM\Entity(repositoryClass: HoraireRepository::class)]
@@ -15,14 +17,18 @@ class Horaire
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
+    #[Groups(['horaire:read'])]
     private ?int $id = null;
 
+    #[Groups(['horaire:read'])]
     #[ORM\Column(length: 50)]
     private ?string $jour = null;
 
+    #[Groups(['horaire:read'])]
     #[ORM\Column(length: 50)]
     private ?string $heureOuverture = null;
 
+    #[Groups(['horaire:read'])]
     #[ORM\Column(length: 50)]
     private ?string $heureFermeture = null;
 
@@ -90,7 +96,7 @@ class Horaire
         public function validateHeures(ExecutionContextInterface $context, $payload) {
             if ($this->heureOuverture >= $this->heureFermeture) {
                 $context->buildViolation('L\'heure d\'ouverture doit être inférieure à l\'heure de fermeture.')
-                    ->atPath('heureOuverture')
+                    ->atPath('heureOuverture')  
                     ->addViolation();
             }
         }
