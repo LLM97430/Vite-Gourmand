@@ -88,6 +88,12 @@ final class HoraireController extends AbstractController
 
         $this->manager->persist($horaire);
         $this->manager->flush();
+
+        $this->serializer->deserialize($request->getContent(), Horaire::class, 'json', [
+        AbstractNormalizer::OBJECT_TO_POPULATE=>$horaire,
+        AbstractNormalizer::ATTRIBUTES => ['jour', 'heureOuverture', 'heureFermeture'] // Autorise uniquement la création de 'jour', 'heureOuverture' et 'heureFermeture'
+        ]);
+
     
         return $this->json($horaire, Response::HTTP_CREATED);
     }
@@ -242,11 +248,14 @@ final class HoraireController extends AbstractController
 
         if($horaire) {
         
-            $horaire = $this->serializer->deserialize(
-                $request->getContent(),
-                Horaire::class,
+            $this->serializer->deserialize(
+                $request->getContent(), 
+                Horaire::class, 
                 'json', 
-                [AbstractNormalizer::OBJECT_TO_POPULATE => $horaire]
+                [
+                AbstractNormalizer::OBJECT_TO_POPULATE=>$horaire,
+                AbstractNormalizer::ATTRIBUTES => ['jour', 'heureOuverture', 'heureFermeture'] // Autorise la modification de jour, heureOuverture et heureFermeture uniquement
+                ]
             );
 
             $this->manager->flush();

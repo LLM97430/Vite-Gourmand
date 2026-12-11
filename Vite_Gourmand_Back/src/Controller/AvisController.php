@@ -36,7 +36,7 @@ final class AvisController extends AbstractController
         summary:"Ajouter un avis",
         requestBody: new OA\RequestBody(
             required:true,
-            description:"Ajouter uene note et une description à une commande",
+            description:"Ajouter une note et une description à une commande",
             content: new OA\JsonContent(
                 properties: [
                     new OA\Property(
