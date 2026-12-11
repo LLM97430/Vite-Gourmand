@@ -285,8 +285,7 @@ final class AvisController extends AbstractController
     )]
 
 
-    public function delete(int $id, int $avisid, #[CurrentUser] ?Utilisateur $utilisateur): Response 
-    {
+    public function delete(int $id, int $avisid, #[CurrentUser] ?Utilisateur $utilisateur): Response {
 
         if (!$utilisateur) {
             return $this->json(['message' => 'Authentification requise.'], Response::HTTP_UNAUTHORIZED);

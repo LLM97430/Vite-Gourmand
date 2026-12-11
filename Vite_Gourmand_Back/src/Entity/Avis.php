@@ -18,6 +18,7 @@ class Avis
     private ?int $id = null;
 
     #[ORM\Column(length: 50)]
+    #[Groups(['avis:read'])]
     #[Assert\NotBlank(message: 'La note est obligatoire.')]
     #[Assert\Range(
         min: 1,

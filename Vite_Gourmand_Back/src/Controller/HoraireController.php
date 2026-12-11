@@ -177,8 +177,7 @@ final class HoraireController extends AbstractController
         ]
     )]
 
-    public function show(int $id, HoraireRepository $horaireRepository): Response
-    {
+    public function show(int $id, HoraireRepository $horaireRepository): Response{
         $horaire = $horaireRepository->find($id);
 
         if(!$horaire) {
