@@ -15,6 +15,8 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Serializer\SerializerInterface;
 use OpenApi\Attributes as OA; 
+use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
+
 
 #[Route('/api/account', name: 'app_security_')]
 final class SecurityController extends AbstractController {
@@ -96,8 +98,14 @@ final class SecurityController extends AbstractController {
         )]
 
 
-    public function register(Request $request, UserPasswordHasherInterface $passwordHascher): JsonResponse {
-        $utilisateur = $this->serializer->deserialize($request->getContent(), Utilisateur::class, 'json');
+    public function register(Request $request, UserPasswordHasherInterface $passwordHascher): Response {
+        $utilisateur = $this->serializer->deserialize(
+            $request->getContent(), 
+            Utilisateur::class, 
+            'json',
+            [
+                AbstractNormalizer::ATTRIBUTES => ['email', 'password', 'prenom', 'telephone', 'ville', 'pays', 'adressePostale']
+            ]);
 
         $haschedPassword = $passwordHascher->hashPassword(
             $utilisateur,
