@@ -64,6 +64,11 @@ final class HoraireController extends AbstractController
                 content: new OA\JsonContent(
                 properties: [
                         new OA\Property(
+                            property:'id',
+                            type:"integer",
+                            example:1
+                        ),
+                        new OA\Property(
                             property:'jour',
                             type:"string",
                             example:"Lundi"
@@ -81,12 +86,23 @@ final class HoraireController extends AbstractController
                     ],
                     type:"object"
                 )
+            ),
+            new OA\Response(
+            response:400,
+            description:"Données invalides : jour de la semaine incorrect, format horaire invalide ou heure d'ouverture supérieure ou égale à l'heure de fermeture..",
+            ),
+            new OA\Response(
+            response:401,
+            description:"Non autorisé : vous devez être authentifié pour créer un horaire.",
+            ),
+            new OA\Response(
+            response:403,
+            description:"Accès refusé : vous n'avez pas les droits nécessaires pour créer un horaire.",
             )
         ]
     )]
 
-    public function new(Request $request): Response
-    {
+    public function new(Request $request): Response {
 
         $horaire = $this->serializer->deserialize(
             $request->getContent(), 
@@ -115,42 +131,26 @@ final class HoraireController extends AbstractController
         #[OA\Get(
         path:"/api/horaire/{id}",
         summary:"Afficher un horaire",
-        requestBody: new OA\RequestBody(
-            required:true,
-            description:"Afficher les jours, horaires d'ouverture et de fermeture",
-            content: new OA\JsonContent(
-                properties: [
-                    new OA\Property(
-                        property:'id',
-                        type:"int",
-                        example:"1"
-                    ),
-                    new OA\Property(
-                        property:'jour',
-                        type:"string",
-                        example:"Lundi"
-                    ),
-                    new OA\Property(
-                        property:'heureOuverture',
-                        type:"string",
-                        example:"12h00"
-                    ),
-                    new OA\Property(
-                        property:'heureFermeture',
-                        type:"string",
-                        example:"19h00"
-                    )
-                ],
-                type:'object'
+        parameters: [
+            new OA\Parameter(
+                name:"id",
+                in:"path",
+                description:"ID de l'horaire à afficher",
+                required:true,
+                schema: new OA\Schema(type:"integer")
             )
-        ),
-
+        ],
         responses: [
             new OA\Response(
                 response:200,
                 description:"Horaire affiché avec succès",
                 content: new OA\JsonContent(
                 properties: [
+                        new OA\Property(
+                            property:'id',
+                            type:"integer",
+                            example:1
+                        ),
                         new OA\Property(
                             property:'jour',
                             type:"string",
@@ -192,16 +192,20 @@ final class HoraireController extends AbstractController
         #[OA\Patch(
         path:"/api/horaire/{id}",
         summary:"Actualiser un horaire",
+        parameters: [
+            new OA\Parameter(
+                name:"id",
+                in:"path",
+                description:"ID de l'horaire à afficher",
+                required:true,
+                schema: new OA\Schema(type:"integer")
+            )
+        ],
         requestBody: new OA\RequestBody(
             required:true,
             description:"Actualiser les jours, horaires d'ouverture et de fermeture",
             content: new OA\JsonContent(
                 properties: [
-                    new OA\Property(
-                        property:'id',
-                        type:"int",
-                        example:"1"
-                    ),
                     new OA\Property(
                         property:'jour',
                         type:"string",
@@ -229,6 +233,11 @@ final class HoraireController extends AbstractController
                 content: new OA\JsonContent(
                 properties: [
                         new OA\Property(
+                            property:'id',
+                            type:"integer",
+                            example:1
+                        ),
+                        new OA\Property(
                             property:'jour',
                             type:"string",
                             example:"Lundi"
@@ -250,12 +259,23 @@ final class HoraireController extends AbstractController
             new OA\Response(
             response:404,
             description:"Aucun horaire trouvé",
+            ),
+            new OA\Response(
+            response:400,
+            description:"Données invalides : jour de la semaine incorrect, format horaire invalide ou heure d'ouverture supérieure ou égale à l'heure de fermeture.",
+            ),
+            new OA\Response(
+            response:401,
+            description:"Non autorisé : vous devez être authentifié pour créer un horaire.",
+            ),
+            new OA\Response(
+            response:403,
+            description:"Accès refusé : vous n'avez pas les droits nécessaires pour créer un horaire.",
             )
         ]
     )]
 
-    public function edit(int $id, HoraireRepository $horaireRepository, Request $request): Response
-    {
+    public function edit(int $id, HoraireRepository $horaireRepository, Request $request): Response {
 
         $horaire = $horaireRepository->find($id);
 
@@ -284,45 +304,52 @@ final class HoraireController extends AbstractController
             return $this->json($horaire, Response::HTTP_OK, [], ['groups' => ['horaire:read']]);
         }
 
-        return new JsonResponse(null, Response::HTTP_NOT_FOUND);
+            return $this->json(['message' => 'Aucun horaire trouvé'], Response::HTTP_NOT_FOUND);
+
     }
 
     #[Route('/{id}', name: 'delete', methods: ['DELETE'])]
         #[OA\Delete(
         path:"/api/horaire/{id}",
         summary:"Supprimer un horaire",
-        requestBody: new OA\RequestBody(
+        parameters: [
+            new OA\Parameter(
+            name:"id",
+            in:"path",
+            description:"ID de l'horaire à afficher",
             required:true,
-            description:"Supprimer les jours, horaires d'ouverture et de fermeture",
-            content: new OA\JsonContent(
-                properties: [
-                    new OA\Property(
-                        property:'id',
-                        type:"int",
-                        example:"1"
-                    ),
-                ],
-                type:'object'
+            schema: new OA\Schema(type:"integer")
             )
-        ),
-
+        ],
         responses: [
             new OA\Response(
                 response:200,
                 description:"Horaire supprimé avec succès",
+            ),
+            new OA\Response(
+            response:404,
+            description:"Aucun horaire trouvé",
+            ),
+            new OA\Response(
+            response:401,
+            description:"Non autorisé : vous devez être authentifié pour créer un horaire.",
+            ),
+            new OA\Response(
+            response:403,
+            description:"Accès refusé : vous n'avez pas les droits nécessaires pour créer un horaire.",
             )
         ]
     )]
     
     public function delete(int $id, HoraireRepository $horaireRepository): Response{
-    $horaire = $horaireRepository->find($id);
+        $horaire = $horaireRepository->find($id);
 
-    if(!$horaire){
-        throw $this->createNotFoundException("Aucun horaire trouvé");
-    }
-    $this->manager->remove($horaire);
-    $this->manager->flush();
+        if(!$horaire){
+            throw $this->createNotFoundException("Aucun horaire trouvé");
+        }
+        $this->manager->remove($horaire);
+        $this->manager->flush();
 
-    return $this->json(['message'=>"Horaire supprimé avec succès."]);
+        return $this->json(['message'=>"Horaire supprimé avec succès."]);
     }
 }
