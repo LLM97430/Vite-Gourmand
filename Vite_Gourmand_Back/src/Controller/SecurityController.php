@@ -29,7 +29,7 @@ final class SecurityController extends AbstractController
     #[Route('/registration', name: 'app_registration_', methods:['POST'])]
 
 #[OA\Post(
-    path: '/api/user/registration',
+    path: '/api/account/registration',
     summary: "Inscription d'un nouvel utilisateur",
     requestBody: new OA\RequestBody(
         required: true,
@@ -122,7 +122,7 @@ final class SecurityController extends AbstractController
 
     #[Route('/login', name: 'app_login_', methods:['POST'])]
     #[OA\Post(
-        path:"/api/user/login",
+        path:"/api/account/login",
         summary:"Connexion d'un utilisateur",
         requestBody: new OA\RequestBody(
             required:true,
