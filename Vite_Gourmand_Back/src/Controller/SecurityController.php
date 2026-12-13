@@ -16,6 +16,7 @@ use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Serializer\SerializerInterface;
 use OpenApi\Attributes as OA; 
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
+use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 
 #[Route('/api/account', name: 'app_security_')]
@@ -23,6 +24,7 @@ final class SecurityController extends AbstractController {
     public function __construct(
         private SerializerInterface $serializer,
         private EntityManagerInterface $manager,
+        private ValidatorInterface $validator,
     )
     {
     }
@@ -107,10 +109,23 @@ final class SecurityController extends AbstractController {
                 AbstractNormalizer::ATTRIBUTES => ['email', 'password', 'prenom', 'telephone', 'ville', 'pays', 'adressePostale']
             ]);
 
-        $haschedPassword = $passwordHascher->hashPassword(
+            $errors = $this->validator->validate($utilisateur, null, ['registration', 'Default']);
+
+            if(count($errors) > 0) {
+                $errorsArray = [];
+                foreach($errors as $error) {
+                    $errorsArray[$error->getPropertyPath()][] = $error->getMessage();
+                }
+
+            return new JsonResponse($errorsArray, Response::HTTP_BAD_REQUEST);
+        }
+
+
+            $haschedPassword = $passwordHascher->hashPassword(
             $utilisateur,
             $utilisateur->getPassword()
         );
+
         $utilisateur->setPassword($haschedPassword);
         $utilisateur->setRoles(['ROLE_USER']);
 

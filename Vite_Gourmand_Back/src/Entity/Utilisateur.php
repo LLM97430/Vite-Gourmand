@@ -1,12 +1,14 @@
 <?php
 
 namespace App\Entity;
-
 use App\Repository\UtilisateurRepository;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Serializer\Attribute\Groups;
+use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
+use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Mapping\ClassMetadata;
 
 #[ORM\Entity(repositoryClass: UtilisateurRepository::class)]
 #[ORM\UniqueConstraint(name: 'UNIQ_IDENTIFIER_EMAIL', fields: ['email'])]
@@ -17,8 +19,8 @@ class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column]
     private ?int $id = null;
 
-    #[ORM\Column(length: 180)]
-    private ?string $email = null;
+    #[ORM\Column(length: 50)]
+    protected ?string $email = null;
 
     /**
      * @var list<string> The user roles
@@ -119,6 +121,113 @@ class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
         return $this;
     }
 
+        public static function loadValidatorMetadata(ClassMetadata $metadata): void {
+        $metadata->addConstraint(new UniqueEntity(
+            message: 'Cet email est déjà utilisé.',
+            fields: 'email',
+        ));
+        $metadata->addPropertyConstraint('email', new Assert\Email(
+            message: 'Votre email n\'est pas valide.',
+            groups: ['Default',],
+        ));
+        $metadata->addPropertyConstraint('email', new Assert\NotBlank(     
+            message: 'Votre email ne peut pas être vide.',       
+            groups: ['Default',],
+        ));
+        $metadata->addPropertyConstraint('email', new Assert\Length(
+            min: 5,
+            max: 50,
+            minMessage: 'Votre email doit contenir au moins {{ limit }} caractères',
+            maxMessage: 'Votre email ne peut pas être plus long que {{ limit }} caractères',
+            groups: ['Default',],
+        ));
+
+        $metadata->addPropertyConstraint('password', new Assert\NotBlank(
+            message: 'Votre mot de passe ne peut pas être vide.',
+            groups: ['registration',],
+        ));
+        $metadata->addPropertyConstraint('password', new Assert\Length(
+            groups: ['registration',],
+            min: 10,
+            max: 50,
+            minMessage: 'Votre mot de passe doit contenir au moins {{ limit }} caractères',
+            maxMessage: 'Votre mot de passe ne peut pas être plus long que {{ limit }} caractères',
+        ));
+        $metadata->addPropertyConstraint('password', new Assert\Regex(
+            message: 'Votre mot de passe doit contenir au moins une majuscule, une minuscule, un chiffre et un caractère spécial.',
+            groups: ['registration',],
+            pattern: '/^(?=.*\p{Lu})(?=.*\p{Ll})(?=.*[0-9])(?=.*[\p{P}\p{S}])/u',        
+            ));    
+        
+        $metadata->addPropertyConstraint('prenom', new Assert\NotBlank(
+            message: 'Votre prénom ne peut pas être vide.',
+            groups: ['Default',],
+        ));
+        $metadata->addPropertyConstraint('prenom', new Assert\Length(
+            groups: ['Default',],
+            min: 1,
+            max: 50,
+            minMessage: 'Votre prénom doit contenir au moins {{ limit }} caractères',
+            maxMessage: 'Votre prénom ne peut pas être plus long que {{ limit }} caractères',
+        ));
+
+        $metadata->addPropertyConstraint('telephone', new Assert\NotBlank(
+            message: 'Votre numéro de téléphone ne peut pas être vide.',
+            groups: ['Default',],
+        ));
+        $metadata->addPropertyConstraint('telephone', new Assert\Length(
+            groups: ['Default',],
+            min: 5,
+            max: 16,
+            minMessage: 'Votre numéro de téléphone doit contenir au moins {{ limit }} caractères',
+            maxMessage: 'Votre numéro de téléphone ne peut pas être plus long que {{ limit }} caractères',
+        ));
+        $metadata->addPropertyConstraint('telephone', new Assert\Regex(
+            message: 'Votre numéro de téléphone n\'est pas valide.',
+            groups: ['Default',],
+            pattern: '/^\+?[0-9]{1,15}\z/',
+        ));    
+
+        $metadata->addPropertyConstraint('ville', new Assert\NotBlank(
+            message: 'Votre ville ne peut pas être vide.',
+            groups: ['Default',],
+        ));
+        $metadata->addPropertyConstraint('ville', new Assert\Length(
+            groups: ['Default',],
+            min: 1,
+            max: 50,
+            minMessage: 'Votre ville doit contenir au moins {{ limit }} caractères',
+            maxMessage: 'Votre ville ne peut pas être plus long que {{ limit }} caractères',
+        ));
+
+        $metadata->addPropertyConstraint('pays', new Assert\NotBlank(
+            message: 'Votre pays ne peut pas être vide.',
+            groups: ['Default',],
+        ));
+        $metadata->addPropertyConstraint('pays', new Assert\Length(
+            groups: ['Default',],
+            min: 1,
+            max: 50,
+            minMessage: 'Votre pays doit contenir au moins {{ limit }} caractères',
+            maxMessage: 'Votre pays ne peut pas être plus long que {{ limit }} caractères',
+        ));
+
+        $metadata->addPropertyConstraint('adressePostale', new Assert\NotBlank(
+            message: 'Votre adresse postale ne peut pas être vide.',
+            groups: ['Default',],
+        ));
+        $metadata->addPropertyConstraint('adressePostale', new Assert\Length(
+            groups: ['Default',],
+            min: 5,
+            max: 50,
+            minMessage: 'Votre adresse postale doit contenir au moins {{ limit }} caractères',
+            maxMessage: 'Votre adresse postale ne peut pas être plus long que {{ limit }} caractères',
+        ));
+
+        }
+
+        
+
     /**
      * Ensure the session doesn't contain actual password hashes by CRC32C-hashing them, as supported since Symfony 7.3.
      */
@@ -201,4 +310,5 @@ class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
 
         return $this;
     }
+
 }
