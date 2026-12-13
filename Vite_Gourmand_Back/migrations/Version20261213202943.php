@@ -10,7 +10,7 @@ use Doctrine\Migrations\AbstractMigration;
 /**
  * Auto-generated Migration: Please modify to your needs!
  */
-final class Version20261206220613 extends AbstractMigration
+final class Version20261213202943 extends AbstractMigration
 {
     public function getDescription(): string
     {
@@ -20,16 +20,12 @@ final class Version20261206220613 extends AbstractMigration
     public function up(Schema $schema): void
     {
         // this up() migration is auto-generated, please modify it to your needs
-        $this->addSql('ALTER TABLE avis ADD commande_id INT NOT NULL');
-        $this->addSql('ALTER TABLE avis ADD CONSTRAINT FK_8F91ABF082EA2E54 FOREIGN KEY (commande_id) REFERENCES commande (numero_commande)');
-        $this->addSql('CREATE INDEX IDX_8F91ABF082EA2E54 ON avis (commande_id)');
+        $this->addSql('ALTER TABLE utilisateur CHANGE email email VARCHAR(50) NOT NULL');
     }
 
     public function down(Schema $schema): void
     {
         // this down() migration is auto-generated, please modify it to your needs
-        $this->addSql('ALTER TABLE avis DROP FOREIGN KEY FK_8F91ABF082EA2E54');
-        $this->addSql('DROP INDEX IDX_8F91ABF082EA2E54 ON avis');
-        $this->addSql('ALTER TABLE avis DROP commande_id');
+        $this->addSql('ALTER TABLE utilisateur CHANGE email email VARCHAR(180) NOT NULL');
     }
 }
