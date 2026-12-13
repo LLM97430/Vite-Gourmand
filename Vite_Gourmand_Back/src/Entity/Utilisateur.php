@@ -20,12 +20,14 @@ class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
     private ?int $id = null;
 
     #[ORM\Column(length: 50)]
+    #[Groups(['utilisateur:read', 'employe:read'])]
     protected ?string $email = null;
 
     /**
      * @var list<string> The user roles
      */
     #[ORM\Column]
+    #[Groups(['employe:read'])]
     private array $roles = [];
 
     /**
@@ -35,19 +37,23 @@ class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
     private ?string $password = null;
 
     #[ORM\Column(length: 50)]
-    #[Groups(['avis:read'])]
+    #[Groups(['utilisateur:read', 'employe:read', 'avis:read'])]
     private ?string $prenom = null;
 
     #[ORM\Column(length: 50)]
+    #[Groups(['utilisateur:read', 'employe:read'])]
     private ?string $telephone = null;
 
     #[ORM\Column(length: 50)]
+    #[Groups(['utilisateur:read', 'employe:read'])]
     private ?string $ville = null;
 
     #[ORM\Column(length: 50)]
+    #[Groups(['utilisateur:read', 'employe:read'])]
     private ?string $pays = null;
 
     #[ORM\Column(length: 50)]
+    #[Groups(['utilisateur:read', 'employe:read'])]
     private ?string $adressePostale = null;
 
     #[ORM\Column(length: 255)]

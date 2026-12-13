@@ -17,7 +17,6 @@ class Horaire
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
-    #[Groups(['horaire:read'])]
     private ?int $id = null;
 
     #[Groups(['horaire:read'])]

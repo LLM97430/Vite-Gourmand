@@ -14,7 +14,7 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Serializer\SerializerInterface;
-use OpenApi\Attributes as OA; 
+use OpenApi\Attributes as OA;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -87,12 +87,7 @@ final class SecurityController extends AbstractController {
                                 property:"prenom",
                                 type:"string",
                                 example:"Jean"),
-                                
-                            new OA\Property(
-                                property:"apiToken",
-                                type:"string",
-                                example:"42d018368z73210mcs74v102845r7492oen"),
-                            ],
+                        ],
                         type:   "object"
                     )
                 )
@@ -137,7 +132,7 @@ final class SecurityController extends AbstractController {
                 'utilisateur' => $utilisateur->getUserIdentifier(), 
                 'roles'=>$utilisateur->getRoles()
                 ],
-            Response::HTTP_CREATED
+            Response::HTTP_CREATED,
         ); 
     }
 
@@ -177,11 +172,16 @@ final class SecurityController extends AbstractController {
                                 example:"adresse@mail.com",
                             ),
                             new OA\Property(
+                                property:"roles",
+                                type:'array',
+                                example:'["ROLE_USER"]',
+                                ),
+                            new OA\Property(
                                 property:"apiToken",
-                                type:"string",
-                                example:"42d018368z73210mcs74v102845r7492oen"
-                            )
-                        ],
+                                type:'string',
+                                example:'a1b2c3d4e5f678901234567890abcdef12345678',
+                                ),
+                            ],
                         type:"object"
                     )
                 )
@@ -190,7 +190,10 @@ final class SecurityController extends AbstractController {
 
     public function login(#[CurrentUser] ?Utilisateur $utilisateur): JsonResponse {
         if (null === $utilisateur) {
-            return new JsonResponse(['message' => 'Missing credentials'], Response::HTTP_UNAUTHORIZED);
+            return new JsonResponse(
+                ['message' => 'Missing credentials'], 
+                Response::HTTP_UNAUTHORIZED,
+);
         }
 
         $utilisateur->setApiToken((bin2hex(random_bytes(20))));
@@ -199,14 +202,14 @@ final class SecurityController extends AbstractController {
         return new JsonResponse(
             [
                 'utilisateur' => $utilisateur->getUserIdentifier(), 
-                'apiToken' => $utilisateur->getApiToken(), 
-                'roles'=>$utilisateur->getRoles()
+                'roles' => $utilisateur->getRoles(),
+                'apiToken' => $utilisateur->getApiToken(),
             ],
             Response::HTTP_CREATED
         ); 
     }
 
-    #[Route('/me/', name: 'app_me_', methods:['GET'])]
+    #[Route('/me', name: 'app_me_', methods:['GET'])]
         #[OA\Get(
             path:"/api/account/me",
             summary:"Afficher le profil de l'utilisateur connecté",
@@ -217,34 +220,9 @@ final class SecurityController extends AbstractController {
                     content: new OA\JsonContent(
                         properties:[
                             new OA\Property(
-                                property:"prenom",
-                                type:"string",
-                                example:"Jean"
-                            ),
-                            new OA\Property(
-                                property:"telephone",
-                                type:"string",
-                                example:"06 01 02 03 04"
-                            ),
-                            new OA\Property(
-                                property:"email",
-                                type:"string",
-                                example:"jean.dupont@example.com"
-                            ),
-                            new OA\Property(
-                                property:"ville",
-                                type:"string",
-                                example:"Paris"
-                            ),
-                            new OA\Property(
-                                property:"pays",
-                                type:"string",
-                                example:"France"
-                            ),
-                            new OA\Property(
-                                property:"adresse postale",
-                                type:"string",
-                                example:"1 rue de la République"
+                                property:"utilisateur",
+                                type:"object",
+                                items: new OA\Items(ref:"#/components/schemas/Utilisateur"),
                             ),
                             new OA\Property(
                                 property:"commandes",
@@ -258,32 +236,31 @@ final class SecurityController extends AbstractController {
                 new OA\Response(
                     response:401,
                     description:"Non autorisé : vous devez être authentifié pour accéder à cette ressource.",
-                )
+                ),
             ]
         )]
 
     public function me(#[CurrentUser] ? Utilisateur $utilisateur, CommandeRepository $commandeRepository): Response {
         if (null === $utilisateur) {
-            return new jsonResponse(['message'=>'Non authentifié'], Response::HTTP_UNAUTHORIZED);
+            return new jsonResponse(
+                ['message'=>'Non authentifié'], 
+            Response::HTTP_UNAUTHORIZED
+            );
         }
+ 
 
         return $this->json(
-            [
-                'prenom' => $utilisateur->getPrenom(),
-                'telephone' => $utilisateur->getTelephone(),
-                'email' => $utilisateur->getEmail(),
-                'ville' => $utilisateur->getVille(),
-                'pays' => $utilisateur->getPays(),
-                'adresse postale' => $utilisateur->getAdressePostale(),
-                'commandes' => $commandeRepository->findBy(['utilisateur'=>$utilisateur])
+            
+            ['utilisateur'=>$utilisateur,
+            'commandes'=>$commandeRepository->findBy(['utilisateur'=>$utilisateur])
             ],
             Response::HTTP_OK,
             [],
-            ['groups'=>'commande:read']
+            ['groups'=>['utilisateur:read', 'commande:read']]
         );
     }
 
-    #[Route('/employe/', name: 'app_employe_', methods:['GET'])]
+    #[Route('/employe', name: 'app_employe_', methods:['GET'])]
         #[OA\Get(
             path:"/api/account/employe",
             summary:"Afficher le profil de l'employé connecté",
@@ -294,19 +271,9 @@ final class SecurityController extends AbstractController {
                     content: new OA\JsonContent(
                         properties:[
                             new OA\Property(
-                                property:"prenom",
-                                type:"string",
-                                example:"Jean"
-                            ),
-                            new OA\Property(
-                                property:"telephone",
-                                type:"string",
-                                example:"06 01 02 03 04"
-                            ),
-                            new OA\Property(
-                                property:"email",
-                                type:"string",
-                                example:"jean.dupont@example.com"
+                                property:"utilisateur",
+                                type:"object",
+                                items: new OA\Items(ref:"#/components/schemas/Utilisateur"),
                             ),
                             new OA\Property(
                                 property:"menus",
@@ -345,82 +312,30 @@ final class SecurityController extends AbstractController {
 
     public function employe(#[CurrentUser] ? Utilisateur $utilisateur, MenuRepository $menusRepository, PlatRepository $platsRepository, HoraireRepository $horairesRepository, CommandeRepository $commandesRepository): Response{
         if (null === $utilisateur) {
-            return new jsonResponse(['message'=>'Non authentifié'], Response::HTTP_UNAUTHORIZED);
+            return new jsonResponse(
+                ['message'=>'Non authentifié'], 
+                Response::HTTP_UNAUTHORIZED
+                );
         }
 
         if(!in_array('ROLE_EMPLOYE', $utilisateur->getRoles()) && !in_array('ROLE_ADMIN', $utilisateur->getRoles())) {
-            return new jsonResponse(['message'=>'Accès refusé : vous n\'avez pas les droits nécessaires pour accéder à cette ressource.'], Response::HTTP_FORBIDDEN);
+            return new jsonResponse(
+                ['message'=>'Accès refusé : vous n\'avez pas les droits nécessaires pour accéder à cette ressource.'], 
+                Response::HTTP_FORBIDDEN
+                );
         }
 
         return $this->json(
-            [
-                'prenom' => $utilisateur->getPrenom(),
-                'telephone' => $utilisateur->getTelephone(),
-                'email' => $utilisateur->getEmail(),
-                'menus' => $menusRepository->findAll(),
-                'plats' => $platsRepository->findAll(),
-                'horaires' => $horairesRepository->findAll(), 
-                'commandes' => $commandesRepository->findAll(),
+
+            ['utilisateur'=>$utilisateur,
+            'menus'=>$menusRepository->findAll(),
+            'plats'=>$platsRepository->findAll(),
+            'horaires'=>$horairesRepository->findAll(),
+            'commandes'=>$commandesRepository->findAll()
             ],
             Response::HTTP_OK,
             [],
-            ['groups'=>'commande:read']
+            ['groups' => ['employe:read', 'commande:read', 'menu:read', 'plat:read', 'horaire:read']]
         );
     }
-
-/*    public function me(#[CurrentUser] ? Utilisateur $utilisateur, CommandeRepository $commandeRepository): Response {
-        if (null === $utilisateur) {
-            return new jsonResponse(['message'=>'Non authentifié'], Response::HTTP_UNAUTHORIZED);
-        }
-
-        return $this->json(
-            [
-                'prenom' => $utilisateur->getPrenom(),
-                'telephone' => $utilisateur->getTelephone(),
-                'email' => $utilisateur->getEmail(),
-                'ville' => $utilisateur->getVille(),
-                'pays' => $utilisateur->getPays(),
-                'adresse postale' => $utilisateur->getAdressePostale(),
-                'commandes' => $commandeRepository->findBy(['utilisateur'=>$utilisateur])
-            ],
-            Response::HTTP_OK,
-            [],
-            ['groups'=>'commande:read']
-        );
-    }*/
-
-/*    #[Route('/employe', name: 'app_employe_', methods:['PATCH'])] //A documenter avec OpenAPI
-    public function employe(#[CurrentUser] ?Utilisateur $utilisateur, MenuRepository $menusRepository, PlatRepository $platsRepository, HoraireRepository $horairesRepository): JsonResponse{
-        if (null === $utilisateur) {
-            return new JsonResponse(['message' => 'Non authentifié'], Response::HTTP_UNAUTHORIZED);
-        }
-        $menus = $menusRepository;
-        $plats = $platsRepository;
-        $horaires = $horairesRepository;
-        $data = [
-                'menus' => $menus,
-                'plats' => $plats,
-                'horaires' => $horaires,
-            ];
-        return $this->json($data, Response::HTTP_OK, [], ['groups' => 'commande:read']);
-    }
-}*/
-
-/*
-    #[Route('/me', name: 'app_me_', methods:['PATCH'])] //A documenter avec OpenAPI
-    public function me(#[CurrentUser] ?Utilisateur $utilisateur, CommandeRepository $commandesRepository): JsonResponse {
-        if (null === $utilisateur) {
-            return new JsonResponse(['message' => 'Non authentifié'], Response::HTTP_UNAUTHORIZED);
-        }
-        $commande = $commandesRepository->findBy(['utilisateur'=>$utilisateur]);
-        $data = [
-                'prenom' => $utilisateur->getPrenom(), 
-                'telephone'=>$utilisateur->getTelephone(),
-                'ville'=>$utilisateur->getVille(),
-                'pays'=>$utilisateur->getPays(),
-                'adresse postale'=>$utilisateur->getAdressePostale(),
-                'commandes' => $commande,
-            ];
-        return $this->json($data, Response::HTTP_OK, [], ['groups' => 'commande:read']);
-    }*/
 }

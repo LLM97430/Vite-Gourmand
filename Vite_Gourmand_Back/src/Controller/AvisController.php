@@ -166,7 +166,12 @@ final class AvisController extends AbstractController
             return $this->json(['message' => 'Aucun avis trouvé'], Response::HTTP_NOT_FOUND);
         }
 
-        return $this->json($avis, Response::HTTP_OK, [], ['groups' => ['avis:read']]);
+        return $this->json(
+            $avis, 
+            Response::HTTP_OK, 
+            [], 
+            ['groups' => ['avis:read']]
+        );
     }
 
     #[Route('/api/commande/{id}/avis/{avisid}', name:'app_avis_edit', methods:['PATCH'])]        
@@ -264,7 +269,12 @@ final class AvisController extends AbstractController
 
         $this->manager->flush();
 
-        return $this->json($avis, Response::HTTP_OK, [], ['groups' => ['avis:read']]);
+        return $this->json(
+            $avis, 
+            Response::HTTP_OK, 
+            [], 
+            ['groups' => ['avis:read']]
+        );
     }
 
     #[Route('/api/commande/{id}/avis/{avisid}', name: 'app_avis_delete', methods:['DELETE'])]
@@ -367,6 +377,11 @@ final class AvisController extends AbstractController
             return $this->json(['message' => 'Aucun avis trouvé'], Response::HTTP_NOT_FOUND);
         }
 
-        return $this->json($avis, Response::HTTP_OK, [], ['groups' => ['avis:read']]);
+        return $this->json(
+            $avis,
+            Response::HTTP_OK, 
+            [], 
+            ['groups' => ['avis:read']]
+            );
     }
 }

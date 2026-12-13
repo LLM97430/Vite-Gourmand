@@ -21,29 +21,36 @@ class Menu
     private ?string $titre = null;
 
     #[ORM\Column]
+    #[Groups(['menu:read'])]
     private ?int $nombrePersonneMinimum = null;
 
     #[ORM\Column]
+    #[Groups(['menu:read'])]
     private ?float $prixParPersonne = null;
 
     #[ORM\Column(length: 50)]
+    #[Groups(['menu:read'])]
     private ?string $description = null;
 
     #[ORM\Column]
+    #[Groups(['menu:read'])]
     private ?int $quantiteRestante = null;
 
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false)]
+    #[Groups(['menu:read'])]
     private ?Regime $regime = null;
 
     /**
      * @var Collection<int, Plat>
      */
     #[ORM\ManyToMany(targetEntity: Plat::class)]
+    #[Groups(['menu:read'])]
     private Collection $plat;
 
     #[ORM\ManyToOne(inversedBy: 'menus')]
     #[ORM\JoinColumn(nullable: false)]
+    #[Groups(['menu:read'])]
     private ?Theme $theme = null;
 
     public function __construct()
