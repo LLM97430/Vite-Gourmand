@@ -23,7 +23,7 @@ class Plat
     private ?string $titrePlat = null;
 
     #[ORM\Column(type: Types::BLOB)]
-    #[Groups(['plat:read'])]
+    //#[Groups(['plat:read'])]
     private mixed $photo = null;
 
     /**

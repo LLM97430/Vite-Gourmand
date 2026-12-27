@@ -2,6 +2,10 @@
 
 namespace App\Controller;
 
+use App\Entity\Menu;
+use App\Entity\Horaire;
+use App\Entity\Commande;
+use App\Entity\Plat;
 use App\Repository\CommandeRepository;
 use App\Entity\Utilisateur;
 use App\Repository\HoraireRepository;
@@ -17,7 +21,7 @@ use Symfony\Component\Serializer\SerializerInterface;
 use OpenApi\Attributes as OA;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
-
+use Nelmio\ApiDocBundle\Attribute\Model;
 
 #[Route('/api/account', name: 'app_security_')]
 final class SecurityController extends AbstractController {
@@ -37,40 +41,58 @@ final class SecurityController extends AbstractController {
                 required: true,
                 description: "Données de l'utilisateur à inscrire",
                 content: new OA\JsonContent(
+                    required: ['email', 'password', 'prenom', 'telephone', 'ville', 'pays', 'adressePostale'],
                     properties: [
                         new OA\Property(
                             property: "email", 
                             type:"string",
+                            minLength: 5,
+                            maxLength: 50,
+                            format: 'email',
                             example:"adresse@mail.com"),
                         
                         new OA\Property(
                             property:"password",
                             type:"string",
+                            minLength: 10,
+                            maxLength: 50,
+                            description: 'Le mot de passe doit contenir entre 10 et 50 caractères dont au moins une majuscule, une minuscule, un chiffre et un caractère spécial.',
                             example:"M0!d3p45sE"),
                             
                         new OA\Property(
                             property:"prenom",
                             type:"string",
+                            minLength: 1,
+                            maxLength: 50,
                             example:"Jean"),
                             
                         new OA\Property(
                             property:"telephone",
                             type:"string",
-                            example:"06 01 02 03 04"),
+                            minLength: 5,
+                            maxLength: 16,
+                            pattern: '^\+?[0-9]{1,15}$',
+                            example:"0601020304"),
                             
                         new OA\Property(
                             property:"ville",
                             type:"string",
+                            minLength: 1,
+                            maxLength: 50,
                             example:"Paris"),
                             
                         new OA\Property(
                             property:"pays",
                             type:"string",
+                            minLength: 1,
+                            maxLength: 50,
                             example:"France"),
                             
                         new OA\Property(
-                            property:"adresse postale",
+                            property:"adressePostale",
                             type:"string",
+                            minLength: 5,
+                            maxLength: 50,
                             example:"1 rue de la République")        
                     ],
                     type:'object'
@@ -84,13 +106,25 @@ final class SecurityController extends AbstractController {
                     content: new OA\JsonContent(
                         properties:[
                             new OA\Property(
-                                property:"prenom",
+                                property:"utilisateur",
                                 type:"string",
-                                example:"Jean"),
+                                example:"adresse@mail.com"),
+                            new OA\Property(
+                                property:"roles",
+                                type:'array',
+                                items: new OA\Items(
+                                    type: "string",
+                                ),
+                                example: ['ROLE_USER']),
                         ],
                         type:   "object"
                     )
-                )
+                ),
+                new OA\Response(
+                    response:400,
+                    description:"Données invalides : Les champs renseignés ne sont pas au format requis.",
+                ),
+
             ]
         )]
 
@@ -144,6 +178,7 @@ final class SecurityController extends AbstractController {
                 required:true,
                 description:"Données nécessaires pour la connexion",
                 content: new OA\JsonContent(
+                    required:['email', 'password'],
                     properties: [
                         new OA\Property(
                             property:'email',
@@ -162,19 +197,22 @@ final class SecurityController extends AbstractController {
 
             responses: [
                 new OA\Response(
-                    response:201,
+                    response:200,
                     description:"Utilisateur connecté avec succès",
                     content: new OA\JsonContent(
                         properties:[
                             new OA\Property(
-                                property:"email",
+                                property:"utilisateur",
                                 type:"string",
                                 example:"adresse@mail.com",
                             ),
                             new OA\Property(
                                 property:"roles",
                                 type:'array',
-                                example:'["ROLE_USER"]',
+                                items: new OA\Items(
+                                    type: "string",
+                                ),
+                                example: ['ROLE_USER'],
                                 ),
                             new OA\Property(
                                 property:"apiToken",
@@ -184,6 +222,10 @@ final class SecurityController extends AbstractController {
                             ],
                         type:"object"
                     )
+                ),
+                new OA\Response(
+                    response:401,
+                    description:"Non autorisé : vous devez être authentifié pour accéder à cette ressource.",
                 )
             ]
         )]
@@ -205,7 +247,7 @@ final class SecurityController extends AbstractController {
                 'roles' => $utilisateur->getRoles(),
                 'apiToken' => $utilisateur->getApiToken(),
             ],
-            Response::HTTP_CREATED
+            Response::HTTP_OK,
         ); 
     }
 
@@ -221,14 +263,21 @@ final class SecurityController extends AbstractController {
                         properties:[
                             new OA\Property(
                                 property:"utilisateur",
-                                type:"object",
-                                items: new OA\Items(ref:"#/components/schemas/Utilisateur"),
+                                ref: new Model(
+                                    type: Utilisateur::class,
+                                    groups: ['utilisateur:read']
+                                )
                             ),
                             new OA\Property(
                                 property:"commandes",
-                                type:"array",
-                                items: new OA\Items(ref:"#/components/schemas/Commande")
-                            )
+                                type: 'array',
+                                items: new OA\Items(
+                                    ref: new Model(
+                                        type: Commande::class,
+                                        groups: ['commande:read']
+                                    )
+                                )
+                            ),
                         ],
                         type:'object'
                     )
@@ -272,29 +321,51 @@ final class SecurityController extends AbstractController {
                         properties:[
                             new OA\Property(
                                 property:"utilisateur",
-                                type:"object",
-                                items: new OA\Items(ref:"#/components/schemas/Utilisateur"),
+                                ref: new Model(
+                                    type: Utilisateur::class,
+                                    groups: ['employe:read']
+                                )
                             ),
                             new OA\Property(
                                 property:"menus",
-                                type:"array",
-                                items: new OA\Items(ref:"#/components/schemas/Menu")
+                                type: 'array',
+                                items: new OA\Items(
+                                    ref: new Model(
+                                        type: Menu::class,
+                                        groups: ['menu:read']
+                                    )
+                                )
                             ),
                             new OA\Property(
                                 property:"plats",
-                                type:"array",
-                                items: new OA\Items(ref:"#/components/schemas/Plat")
+                                type: 'array',
+                                items: new OA\Items(
+                                    ref: new Model(
+                                        type: Plat::class,
+                                        groups: ['plat:read']
+                                    )
+                                )
                             ),
                             new OA\Property(
                                 property:"horaires",
-                                type:"array",
-                                items: new OA\Items(ref:"#/components/schemas/Horaire")
+                                type:'array',
+                                items: new OA\Items(
+                                    ref: new Model(
+                                        type: Horaire::class,
+                                        groups: ['horaire:read']
+                                    )
+                                )
                             ),
                             new OA\Property(
                                 property:"commandes",
-                                type:"array",
-                                items: new OA\Items(ref:"#/components/schemas/Commande")
-                            )
+                                type:'array',
+                                items: new OA\Items(
+                                    ref: new Model(
+                                        type: Commande::class,
+                                        groups: ['commande:read']
+                                    )
+                                )
+                            ),
                         ],
                         type:'object'
                     )
