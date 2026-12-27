@@ -49,7 +49,7 @@ class Commande
     #[Groups(['avis:read'])]
     private ?Menu $menu = null;
 
-    #[ORM\ManyToOne(inversedBy: 'commandes')]
+    #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false)]
     private ?Utilisateur $utilisateur = null;
 
