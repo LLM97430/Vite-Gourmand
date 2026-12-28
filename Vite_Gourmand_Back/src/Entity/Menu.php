@@ -14,10 +14,11 @@ class Menu
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
+    #[Groups(["commande:read"])]
     private ?int $id = null;
 
     #[ORM\Column(length: 50)]
-    #[Groups(['menu:read', "avis:read"])]
+    #[Groups(['menu:read', "avis:read", "commande:read"])]
     private ?string $titre = null;
 
     #[ORM\Column]

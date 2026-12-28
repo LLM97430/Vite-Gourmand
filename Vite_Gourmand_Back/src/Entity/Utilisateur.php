@@ -17,6 +17,7 @@ class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
+    #[Groups(["commande:read"])]
     private ?int $id = null;
 
     #[ORM\Column(length: 50)]
@@ -37,7 +38,7 @@ class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
     private ?string $password = null;
 
     #[ORM\Column(length: 50)]
-    #[Groups(['utilisateur:read', 'employe:read', 'avis:read'])]
+    #[Groups(['utilisateur:read', 'employe:read', 'avis:read', 'commande:read'])]
     private ?string $prenom = null;
 
     #[ORM\Column(length: 50)]

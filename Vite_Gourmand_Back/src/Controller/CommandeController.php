@@ -115,20 +115,19 @@ final class CommandeController extends AbstractController
         } catch(TransportExceptionInterface $exception) {
             return new JsonResponse("Le service de livraison est temporairement indisponible.", Response::HTTP_SERVICE_UNAVAILABLE, [], false);
         } catch(ClientExceptionInterface | ServerExceptionInterface | DecodingExceptionInterface $exception) {
-                return new JsonResponse("Le service de livraison a retourné une réponse inexploitable.", Response::HTTP_BAD_GATEWAY, [], false);
+            return new JsonResponse("Le service de livraison a retourné une réponse inexploitable.", Response::HTTP_BAD_GATEWAY, [], false);
         }
 
         $this->manager->persist($commande);
         $this->manager->flush();
 
-        $responseData = $this->serializer->serialize($commande, 'json');
         $location = $this->urlGenerator->generate(
             'app_commande_show',
             ['numeroCommande' => $commande->getNumeroCommande()],
             UrlGeneratorInterface::ABSOLUTE_URL,
         );
 
-        return new JsonResponse($responseData, Response::HTTP_CREATED, ["Location" => $location], true);
+        return $this->json($commande, Response::HTTP_CREATED, ["Location" => $location], ['groups' => ['commande:read']]);
     }
 
     #[Route('/{numeroCommande}', name: 'show', methods: ['GET'])]
@@ -148,8 +147,7 @@ final class CommandeController extends AbstractController
             }
         }
 
-        $responseData = $this->serializer->serialize($commande, 'json');
-        return new JsonResponse($responseData, Response::HTTP_OK, [], true);
+        return $this->json($commande, Response::HTTP_OK, [], ['groups' => ['commande:read']]);
     }
 
 

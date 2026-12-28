@@ -15,42 +15,53 @@ class Commande
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
+    #[Groups(['commande:read'])]
     private ?int $numeroCommande = null;
 
     #[ORM\Column(type: Types::DATE_MUTABLE)]
+    #[Groups(['commande:read'])]
     private ?\DateTime $dateCommande = null;
 
     #[ORM\Column(type: Types::DATE_MUTABLE)]
+    #[Groups(['commande:read'])]
     private ?\DateTime $datePrestation = null;
 
     #[ORM\Column(length: 50)]
+    #[Groups(['commande:read'])]
     private ?string $heureLivraison = null;
 
     #[ORM\Column]
+    #[Groups(['commande:read'])]
     private ?float $prixMenu = null;
 
     #[ORM\Column]
+    #[Groups(['commande:read'])]
     private ?int $nombrePersonne = null;
 
     #[ORM\Column]
+    #[Groups(['commande:read'])]
     private ?float $prixLivraison = null;
 
     #[ORM\Column(length: 50)]
+    #[Groups(['commande:read'])]
     private ?string $statut = null;
 
     #[ORM\Column]
+    #[Groups(['commande:read'])]
     private ?bool $pretMateriel = null;
 
     #[ORM\Column(nullable: true)]
+    #[Groups(['commande:read'])]
     private ?bool $restitutionMateriel = null;
 
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false)]
-    #[Groups(['avis:read'])]
+    #[Groups(['avis:read', 'commande:read'])]
     private ?Menu $menu = null;
 
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(nullable: false)]
+    #[Groups(['commande:read'])]
     private ?Utilisateur $utilisateur = null;
 
     /**
@@ -60,15 +71,19 @@ class Commande
     private Collection $avis;
 
     #[ORM\Column(length: 255)]
+    #[Groups(['commande:read'])]
     private ?string $adressePrestation = null;
 
     #[ORM\Column(length: 10)]
+    #[Groups(['commande:read'])]
     private ?string $codePostalPrestation = null;
 
     #[ORM\Column(length: 100)]
+    #[Groups(['commande:read'])]
     private ?string $villePrestation = null;
 
     #[ORM\Column(length: 100)]
+    #[Groups(['commande:read'])]
     private ?string $paysPrestation = null;
 
     public function __construct()
