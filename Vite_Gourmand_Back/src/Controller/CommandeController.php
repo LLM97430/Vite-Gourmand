@@ -24,6 +24,7 @@ use Symfony\Contracts\HttpClient\Exception\TransportExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\ClientExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\ServerExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
+use App\Service\CommandeService;
 
 
 #[Route('/api/commande', name: 'app_commande_')]
@@ -36,6 +37,7 @@ final class CommandeController extends AbstractController
         private UrlGeneratorInterface $urlGenerator,
         private MenuRepository $menuRepository,
         private LivraisonService $livraisonService,
+        private CommandeService $commandeService,
         ) 
     {
     }
@@ -77,29 +79,24 @@ final class CommandeController extends AbstractController
         $commande->setStatut("en cours de traitement");
         $commande->setUtilisateur($utilisateur);
 
+        try {
+            $this->commandeService->verifierDisponibiliteMenu($commande);
+        } catch (InvalidArgumentException $exception) {
+            return new JsonResponse($exception->getMessage(), Response::HTTP_BAD_REQUEST, [], false);
+        }
+
+
         if($commande->isPretMateriel()) {
             $commande->setRestitutionMateriel(false);
         } else {
             $commande->setRestitutionMateriel(null);
         }
 
-        $prixUnitaire = $menu->getPrixParPersonne();
-        $nombreMinimalDePersonnes = $menu->getNombrePersonneMinimum();
-        $nombreDePersonnes = $commande->getNombrePersonne();
-
-        if($nombreDePersonnes < $nombreMinimalDePersonnes) {
-            return new JsonResponse("Le nombre minimum de personne n'est pas atteint", Response::HTTP_BAD_REQUEST, [], false);
+        try {
+            $commande->setPrixMenu($this->commandeService->calculerPrixMenu($commande));
+        } catch (InvalidArgumentException $exception) {
+            return new JsonResponse($exception->getMessage(), Response::HTTP_BAD_REQUEST, [], false);
         }
-
-        $prixInitial = round($prixUnitaire*$nombreDePersonnes, 2);
-
-        if ($nombreDePersonnes >= $nombreMinimalDePersonnes+5) {
-            $prixPrestation = round($prixInitial-($prixInitial*10/100), 2);
-        } else {
-            $prixPrestation = $prixInitial;
-        }
-
-        $commande->setPrixMenu($prixPrestation);
 
         $adressePrestation = $commande->getAdressePrestation();
         $cpPrestation = $commande->getCodePostalPrestation();
@@ -117,6 +114,8 @@ final class CommandeController extends AbstractController
         } catch(ClientExceptionInterface | ServerExceptionInterface | DecodingExceptionInterface $exception) {
             return new JsonResponse("Le service de livraison a retourné une réponse inexploitable.", Response::HTTP_BAD_GATEWAY, [], false);
         }
+
+        $this->commandeService->actualiserStockMenu($commande);
 
         $this->manager->persist($commande);
         $this->manager->flush();
@@ -167,6 +166,8 @@ final class CommandeController extends AbstractController
             }
         }
 
+        $ancienNombrePersonnes = $commande->getNombrePersonne();
+
         $commande = $this->serializer->deserialize(
             $request->getContent(),
             Commande::class,
@@ -186,6 +187,22 @@ final class CommandeController extends AbstractController
             ]
         );
 
+        if($ancienNombrePersonnes != $commande->getNombrePersonne()) {
+            try {
+                $this->commandeService->verifierDisponibiliteMenu($commande, $ancienNombrePersonnes);
+            } catch (InvalidArgumentException $exception) {
+                return new JsonResponse($exception->getMessage(), Response::HTTP_BAD_REQUEST, [], false);
+            }
+
+            try {
+                $commande->setPrixMenu($this->commandeService->calculerPrixMenu($commande));
+            } catch (InvalidArgumentException $exception) {
+                return new JsonResponse($exception->getMessage(), Response::HTTP_BAD_REQUEST, [], false);
+            }
+        }
+
+
+        $this->commandeService->actualiserStockMenu($commande, $ancienNombrePersonnes);
         $this->manager->flush();
 
         return new JsonResponse(null, Response::HTTP_NO_CONTENT);

@@ -1,6 +1,7 @@
 <?php
-
 namespace App;
+
+use App\Entity\Commande;
 
 use Symfony\Bundle\FrameworkBundle\Kernel\MicroKernelTrait;
 use Symfony\Component\HttpKernel\Kernel as BaseKernel;
