@@ -59,6 +59,18 @@ class Commande
     #[ORM\OneToMany(targetEntity: Avis::class, mappedBy: 'commande')]
     private Collection $avis;
 
+    #[ORM\Column(length: 255)]
+    private ?string $adressePrestation = null;
+
+    #[ORM\Column(length: 10)]
+    private ?string $codePostalPrestation = null;
+
+    #[ORM\Column(length: 100)]
+    private ?string $villePrestation = null;
+
+    #[ORM\Column(length: 100)]
+    private ?string $paysPrestation = null;
+
     public function __construct()
     {
         $this->avis = new ArrayCollection();
@@ -227,6 +239,54 @@ class Commande
                 $avi->setCommande(null);
             }
         }
+
+        return $this;
+    }
+
+    public function getAdressePrestation(): ?string
+    {
+        return $this->adressePrestation;
+    }
+
+    public function setAdressePrestation(string $adressePrestation): static
+    {
+        $this->adressePrestation = $adressePrestation;
+
+        return $this;
+    }
+
+    public function getCodePostalPrestation(): ?string
+    {
+        return $this->codePostalPrestation;
+    }
+
+    public function setCodePostalPrestation(string $codePostalPrestation): static
+    {
+        $this->codePostalPrestation = $codePostalPrestation;
+
+        return $this;
+    }
+
+    public function getVillePrestation(): ?string
+    {
+        return $this->villePrestation;
+    }
+
+    public function setVillePrestation(string $villePrestation): static
+    {
+        $this->villePrestation = $villePrestation;
+
+        return $this;
+    }
+
+    public function getPaysPrestation(): ?string
+    {
+        return $this->paysPrestation;
+    }
+
+    public function setPaysPrestation(string $paysPrestation): static
+    {
+        $this->paysPrestation = $paysPrestation;
 
         return $this;
     }

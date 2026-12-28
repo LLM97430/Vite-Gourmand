@@ -51,18 +51,19 @@ security:
         - { path: ^/api/account/me(/|$), roles: ROLE_USER }
         - { path: ^/api/account/employe(/|$), roles: ROLE_EMPLOYE, methods: [GET, POST, PATCH, PUT] }
         - { path: ^/api/account/employe(/|$), roles: ROLE_ADMIN, methods: DELETE }
-        - { path: ^/api/menu/, roles: PUBLIC_ACCESS, methods: GET}
-        - { path: ^/api/menu/, roles: ROLE_EMPLOYE, methods: [POST, PATCH, DELETE]}
-        - { path: ^/api/commande, roles: PUBLIC_ACCESS }
+        - { path: ^/api/menu(/|$), roles: PUBLIC_ACCESS, methods: GET}
+        - { path: ^/api/menu(/|$), roles: ROLE_EMPLOYE, methods: [POST, PATCH, DELETE]}
+        - { path: ^/api/commande(/|$), roles: ROLE_USER, methods: [GET, POST, PATCH]}
+        - { path: ^/api/commande(/|$), roles: ROLE_ADMIN, methods: DELETE}
         - { path: ^/api/horaire(/|$), roles: PUBLIC_ACCESS, methods: GET }
         - { path: ^/api/horaire(/|$), roles: ROLE_EMPLOYE, methods: [POST, PATCH, DELETE] }
         - { path: ^/api/allergene, roles: PUBLIC_ACCESS }
-        - { path: ^/api/plat/, roles: PUBLIC_ACCESS, methods: GET}
-        - { path: ^/api/plat/, roles: ROLE_EMPLOYE, methods: [POST, PATCH, DELETE]}
-        - { path: ^/api/regime/, roles: PUBLIC_ACCESS, methods: GET}
-        - { path: ^/api/regime/, roles: ROLE_EMPLOYE, methods: [POST, PATCH, DELETE]}
-        - { path: ^/api/theme/, roles: PUBLIC_ACCESS, methods: GET}
-        - { path: ^/api/theme/, roles: ROLE_EMPLOYE, methods: [POST, PATCH, DELETE]}
+        - { path: ^/api/plat(/|$), roles: PUBLIC_ACCESS, methods: GET}
+        - { path: ^/api/plat(/|$), roles: ROLE_EMPLOYE, methods: [POST, PATCH, DELETE]}
+        - { path: ^/api/regime(/|$), roles: PUBLIC_ACCESS, methods: GET}
+        - { path: ^/api/regime(/|$), roles: ROLE_EMPLOYE, methods: [POST, PATCH, DELETE]}
+        - { path: ^/api/theme(/|$), roles: PUBLIC_ACCESS, methods: GET}
+        - { path: ^/api/theme(/|$), roles: ROLE_EMPLOYE, methods: [POST, PATCH, DELETE]}
         - { path: ^/api/doc, roles: PUBLIC_ACCESS }
         - { path: ^/api/, roles: PUBLIC_ACCESS }
 
