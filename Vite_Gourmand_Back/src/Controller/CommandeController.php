@@ -143,7 +143,7 @@ final class CommandeController extends AbstractController
 
         if($createurCommande !== $utilisateur->getId()) {
             if(!($this->isGranted('ROLE_EMPLOYE')))  {
-                return new JsonResponse("Vous n'êtes pas authorisé à accéder à cette page", Response::HTTP_FORBIDDEN, [], false);
+                return new JsonResponse("Vous n'êtes pas autorisé à accéder à cette page", Response::HTTP_FORBIDDEN, [], false);
             }
         }
 
@@ -161,22 +161,34 @@ final class CommandeController extends AbstractController
 
         $createurCommande = $commande->getUtilisateur()->getId();
 
-        if($createurCommande !== $utilisateur->getId()) {
+        if($createurCommande !== $utilisateur->getId() || ($commande->getStatut() !== "en cours de traitement") ) {
             if(!($this->isGranted('ROLE_EMPLOYE')))  {
-                return new JsonResponse("Vous n'êtes pas authorisé à accéder à cette page", Response::HTTP_FORBIDDEN, [], false);
+                return new JsonResponse("Vous n'êtes pas autorisé à accéder à cette page", Response::HTTP_FORBIDDEN, [], false);
             }
         }
 
-            $commande = $this->serializer->deserialize(
-                $request->getContent(),
-                Commande::class,
-                'json', 
-                [AbstractNormalizer::OBJECT_TO_POPULATE => $commande]
-            );
+        $commande = $this->serializer->deserialize(
+            $request->getContent(),
+            Commande::class,
+            'json',
+            [
+                AbstractNormalizer::ATTRIBUTES => [
+                    'datePrestation', 
+                    'heureLivraison', 
+                    'nombrePersonne', 
+                    'pretMateriel',
+                    'adressePrestation',
+                    'codePostalPrestation',
+                    'villePrestation',
+                    'paysPrestation',
+                ],
+                AbstractNormalizer::OBJECT_TO_POPULATE => $commande
+            ]
+        );
 
-            $this->manager->flush();
+        $this->manager->flush();
 
-            return new JsonResponse(null, Response::HTTP_NO_CONTENT);
+        return new JsonResponse(null, Response::HTTP_NO_CONTENT);
         
     }
 
@@ -189,7 +201,7 @@ final class CommandeController extends AbstractController
         }
 
         if(!($this->isGranted('ROLE_ADMIN')))  {
-            return new JsonResponse("Vous n'êtes pas authorisé à accéder à cette page", Response::HTTP_FORBIDDEN, [], false);
+            return new JsonResponse("Vous n'êtes pas autorisé à accéder à cette page", Response::HTTP_FORBIDDEN, [], false);
         }
 
     $this->manager->remove($commande);
