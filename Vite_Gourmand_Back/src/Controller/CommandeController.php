@@ -25,8 +25,12 @@ use Symfony\Contracts\HttpClient\Exception\ClientExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\ServerExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use App\Service\CommandeService;
+use Doctrine\DBAL\LockMode;
+use Throwable;
+use Psr\Log\LoggerInterface;
+use RuntimeException;
 
-
+//Route générale de la gestion des commandes
 #[Route('/api/commande', name: 'app_commande_')]
 final class CommandeController extends AbstractController
 {
@@ -38,13 +42,16 @@ final class CommandeController extends AbstractController
         private MenuRepository $menuRepository,
         private LivraisonService $livraisonService,
         private CommandeService $commandeService,
+        private LoggerInterface $logger,
         ) 
     {
     }
 
+    // Route permettant la création de commandes
     #[Route(name: 'new', methods: ['POST'])]
     public function new(Request $request, #[CurrentUser] Utilisateur $utilisateur): Response
     {
+        // Vérification de la complétude du champ de la requête
         if(trim($request->getContent()) === "") {
             return new JsonResponse("Le corps de la requête est obligatoire", Response::HTTP_BAD_REQUEST, [], false);
         }
@@ -53,10 +60,12 @@ final class CommandeController extends AbstractController
         $menuId = $data['menu'];
         $menu = $this->menuRepository->find($menuId);
         
+        // Vérification que le menu (critère obligatoire de la requête "commande") existe bien en base
         if(!$menu) {
             return new JsonResponse("Ce menu n'existe pas", Response::HTTP_BAD_REQUEST, [], false);
         }
 
+        // Désérialisation des champs de la requête
         $commande = $this->serializer->deserialize(
             $request->getContent(), 
             Commande::class, 
@@ -74,17 +83,19 @@ final class CommandeController extends AbstractController
                 ]
             ]
         );
+
+        // Complétude de la ligne "commande" 1/2
         $commande->setMenu($menu);
         $commande->setDateCommande(new DateTime());
         $commande->setStatut("en cours de traitement");
         $commande->setUtilisateur($utilisateur);
 
+        // Vérification de la disponibilité du menu demandé grâce au service compétent
         try {
             $this->commandeService->verifierDisponibiliteMenu($commande);
         } catch (InvalidArgumentException $exception) {
             return new JsonResponse($exception->getMessage(), Response::HTTP_BAD_REQUEST, [], false);
         }
-
 
         if($commande->isPretMateriel()) {
             $commande->setRestitutionMateriel(false);
@@ -92,16 +103,19 @@ final class CommandeController extends AbstractController
             $commande->setRestitutionMateriel(null);
         }
 
+        // Calcul du prix du menu grâce au service compétent
         try {
             $commande->setPrixMenu($this->commandeService->calculerPrixMenu($commande));
         } catch (InvalidArgumentException $exception) {
             return new JsonResponse($exception->getMessage(), Response::HTTP_BAD_REQUEST, [], false);
         }
 
+        // Complétude de la ligne "commande" 1/2
         $adressePrestation = $commande->getAdressePrestation();
         $cpPrestation = $commande->getCodePostalPrestation();
         $villePrestation = $commande->getVillePrestation();
 
+        // Calcul du prix de livraison grâce au service compétent
         try {
             $prixLivraison = $this->livraisonService->calculerPrixLivraison($adressePrestation, $cpPrestation, $villePrestation);
             $commande->setPrixLivraison($prixLivraison);
@@ -115,11 +129,34 @@ final class CommandeController extends AbstractController
             return new JsonResponse("Le service de livraison a retourné une réponse inexploitable.", Response::HTTP_BAD_GATEWAY, [], false);
         }
 
-        $this->commandeService->actualiserStockMenu($commande);
+        // Sécurisation transactionnelle du menu (et blocage des autres commandes pour écarter le risque de commandes simultanées)
+        try{
+            $this->manager->getConnection()->beginTransaction();            
+            $this->manager->refresh($menu, LockMode::PESSIMISTIC_WRITE);
+            $this->commandeService->verifierDisponibiliteMenu($commande);
+            $this->commandeService->actualiserStockMenu($commande);
+            $this->manager->persist($commande);
+            $this->manager->flush();
+            $this->manager->getConnection()->commit();
+        } catch (InvalidArgumentException $exception) {
+            if ($this->manager->getConnection()->isTransactionActive()) {
+                $this->manager->getConnection()->rollBack();
+            }
+            return new JsonResponse($exception->getMessage(), Response::HTTP_BAD_REQUEST, [], false);
+        } catch (Throwable $exception) {
+            if ($this->manager->getConnection()->isTransactionActive()) {
+                $this->manager->getConnection()->rollBack();
+            }
+            $this->logger->error("Échec de la création d'une commande", [
+                "Type d'erreur" => '500 error', 
+                "Message" => "Échec de la création d'une commande", 
+                "menu concerné" => $menuId,
+                "exception" => $exception
+                ]);
+            return new JsonResponse("Malheureusement, votre commande n'a pas pu aboutir.", Response::HTTP_INTERNAL_SERVER_ERROR, [], false);
+        } 
 
-        $this->manager->persist($commande);
-        $this->manager->flush();
-
+        // Renvoi des éléments de la commande créée au client 
         $location = $this->urlGenerator->generate(
             'app_commande_show',
             ['numeroCommande' => $commande->getNumeroCommande()],
@@ -129,6 +166,7 @@ final class CommandeController extends AbstractController
         return $this->json($commande, Response::HTTP_CREATED, ["Location" => $location], ['groups' => ['commande:read']]);
     }
 
+        // Route permettant la consultation de commandes
     #[Route('/{numeroCommande}', name: 'show', methods: ['GET'])]
     public function show(int $numeroCommande, #[CurrentUser] Utilisateur $utilisateur): Response
     {
@@ -149,25 +187,31 @@ final class CommandeController extends AbstractController
         return $this->json($commande, Response::HTTP_OK, [], ['groups' => ['commande:read']]);
     }
 
+    // Route permettant la modification de commandes
 
     #[Route('/{numeroCommande}', name: 'edit', methods: ['PATCH'])]
     public function edit(int $numeroCommande, Request $request, #[CurrentUser] Utilisateur $utilisateur): Response{
         $commande = $this->repository->find($numeroCommande);
 
+        // Erreur en cas de commande non identifiée
         if(!$commande){
             throw $this->createNotFoundException("Il n'y a pas de commande identifiée {$numeroCommande}");
         }
 
+        // Récupération du créateur de la commande
         $createurCommande = $commande->getUtilisateur()->getId();
 
+        // Vérification de l'utilisateur tentant d'accéder à la commande (accès autorisé au créateur de la commande si la commande est encore en cours de traitement, ou à un employé)
         if($createurCommande !== $utilisateur->getId() || ($commande->getStatut() !== "en cours de traitement") ) {
             if(!($this->isGranted('ROLE_EMPLOYE')))  {
                 return new JsonResponse("Vous n'êtes pas autorisé à accéder à cette page", Response::HTTP_FORBIDDEN, [], false);
             }
         }
 
+        // L'ancien nombre d'invités permettra de calculer le delta lors de la vérification du stock disponible et de son actualisation
         $ancienNombrePersonnes = $commande->getNombrePersonne();
 
+        // Désérialisation des données de la requête
         $commande = $this->serializer->deserialize(
             $request->getContent(),
             Commande::class,
@@ -187,6 +231,7 @@ final class CommandeController extends AbstractController
             ]
         );
 
+        // Vérification si le nombre d'invités évolue, et le cas échéant, vérification du stock et actualisation de tarif
         if($ancienNombrePersonnes != $commande->getNombrePersonne()) {
             try {
                 $this->commandeService->verifierDisponibiliteMenu($commande, $ancienNombrePersonnes);
@@ -209,6 +254,7 @@ final class CommandeController extends AbstractController
         
     }
 
+    // Route permettant la suppression de commandes
     #[Route('/{numeroCommande}', name: 'delete', methods: ['DELETE'])]
     public function delete(int $numeroCommande): Response{
         $commande = $this->repository->find($numeroCommande);
