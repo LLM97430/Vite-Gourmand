@@ -7,7 +7,12 @@ use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use MessageFormatter;
 use Symfony\Component\Serializer\Attribute\Groups;
+use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Mapping\ClassMetadata;
+
+use function PHPSTORM_META\type;
 
 #[ORM\Entity(repositoryClass: CommandeRepository::class)]
 class Commande
@@ -304,5 +309,129 @@ class Commande
         $this->paysPrestation = $paysPrestation;
 
         return $this;
+    }
+
+        public static function loadValidatorMetadata(ClassMetadata $metadata): void
+    {
+        $metadata->addPropertyConstraint('datePrestation', new Assert\NotBlank(
+            message: "La date de la prestation doit être renseignée"
+        ));
+        
+        $metadata->addPropertyConstraint('datePrestation', new Assert\GreaterThanOrEqual(
+            value: 'tomorrow UTC',
+            message: 'La prestation doit avoir lieue au minimum au lendemain de la commande.'));
+        
+        $metadata->addPropertyConstraint('heureLivraison', new Assert\NotBlank(
+            message : "L'heure de livraison est obligatoire."
+        ));
+
+        $metadata->addPropertyConstraint('heureLivraison', new Assert\Type(
+            type: 'string',
+            message: "L'heure renseignée n'est pas au format requis.",
+        ));
+        
+        $metadata->addPropertyConstraint('heureLivraison', new Assert\Time(
+            message : "L'heure renseignée n'est pas au format requis.",
+            withSeconds: false,
+        ));
+        
+        $metadata->addPropertyConstraint('nombrePersonne', new Assert\NotBlank(
+            message: "Le nombre d'invités est obligatoire."
+        ));
+
+        $metadata->addPropertyConstraint('nombrePersonne', new Assert\Type(
+            type: 'integer',
+            message: "Le nombre de personne renseigné doit être un caractère numérique.",
+        ));
+        
+        $metadata->addPropertyConstraint('nombrePersonne', new Assert\GreaterThanOrEqual(
+            value: 1,
+            message: "Vous devez avoir au moins un invité."));
+
+        $metadata->addPropertyConstraint('statut', new Assert\Type(
+            type: 'string',
+            message: "Le statut renseigné n'est pas au format attendu."
+        ));
+
+        $metadata->addPropertyConstraint('statut', new Assert\Choice(
+            choices : [
+                'en cours de traitement', 
+                'accepté', 
+                'en préparation', 
+                'en cours de livraison', 
+                'livré', 
+                'en attente de retour du matériel', 
+                'terminée',
+                'annulée'
+                ],
+            message : "Le statut renseigné est incorrect."
+        ));
+
+        $metadata->addPropertyConstraint('pretMateriel', new Assert\NotNull(
+            message: "Vous devez indiquer si du matériel est emprunté."
+        ));
+
+        $metadata->addPropertyConstraint('pretMateriel', new Assert\Type(
+            type : "boolean",
+            message: "Les valeurs attendues sont 'vrai' ou 'faux."
+        ));
+
+
+        $metadata->addPropertyConstraint('adressePrestation', new Assert\NotBlank(
+            message: "Vous devez renseigner l'adresse de la prestation."
+        ));
+
+        $metadata->addPropertyConstraint('adressePrestation', new Assert\Type(
+            type : "string",
+            message: "Le format de l'adresse de la prestation est incorrect."
+        ));
+
+        $metadata->addPropertyConstraint('adressePrestation', new Assert\Length(
+            max:255,
+            maxMessage : "L'adresse de la prestation ne peut dépasser les 255 caractères.",
+        ));
+
+        $metadata->addPropertyConstraint('codePostalPrestation', new Assert\NotBlank(
+            message: "Vous devez renseigner le code postal de la prestation."
+        ));
+
+        $metadata->addPropertyConstraint('codePostalPrestation', new Assert\Regex(
+            pattern:'/^[0-9]{5}\z/',
+            message: "Le code postal doit être composé de 5 chiffres.",
+        ));
+
+        $metadata->addPropertyConstraint('codePostalPrestation', new Assert\Type(
+            type : "string",
+            message: "Le format du code postal de la prestation est incorrect."
+        ));
+
+        $metadata->addPropertyConstraint('villePrestation', new Assert\NotBlank(
+            message: "Vous devez renseigner la ville de la prestation."
+        ));
+
+        $metadata->addPropertyConstraint('villePrestation', new Assert\Length(
+            max:100,
+            maxMessage : "La ville de la prestation ne peut dépasser les 100 caractères.",
+        ));
+
+
+        $metadata->addPropertyConstraint('villePrestation', new Assert\Type(
+            type : "string",
+            message: "Le format de la ville de la prestation est incorrect."
+        ));
+
+        $metadata->addPropertyConstraint('paysPrestation', new Assert\NotBlank(
+            message: "Vous devez renseigner le pays de la prestation."
+        ));
+        
+        $metadata->addPropertyConstraint('paysPrestation', new Assert\Type(
+            type : "string",
+            message: "Le format du pays de la prestation est incorrect."
+        ));
+
+        $metadata->addPropertyConstraint('paysPrestation', new Assert\Choice(
+            choices: ['france'],
+            message: "La prestation doit avoir lieu en France",
+        ));
     }
 }

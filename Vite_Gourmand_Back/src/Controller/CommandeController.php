@@ -33,6 +33,8 @@ use Symfony\Component\Serializer\Exception\PartialDenormalizationException;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
+use Symfony\Component\Validator\Validator\ValidatorInterface;
+
 
 //Route générale de la gestion des commandes
 #[Route('/api/commande', name: 'app_commande_')]
@@ -48,6 +50,7 @@ final class CommandeController extends AbstractController
         private LoggerInterface $logger,
         private NormalisationService $normaliser,
         private DenormalizerInterface $denormalizer,
+        private ValidatorInterface $validator,
         ) 
     {
     }
@@ -121,6 +124,23 @@ final class CommandeController extends AbstractController
         $commande->setDateCommande(new DateTime());
         $commande->setStatut("en cours de traitement");
         $commande->setUtilisateur($utilisateur);
+
+        //Normalisation du pays
+        if($commande->getPaysPrestation() !== null) {
+            $commande->setPaysPrestation(
+                $this->normaliser->normaliserTexte(
+                    $commande->getPaysPrestation()
+                )
+            );
+        }
+
+        $violations = $this->validator->validate($commande);
+        if (count($violations)>0) {
+            return $this->json(
+                $violations,
+                Response::HTTP_BAD_REQUEST,
+            );
+        }
 
         // Vérification de la disponibilité du menu demandé grâce au service compétent
         try {
@@ -317,6 +337,29 @@ final class CommandeController extends AbstractController
             }
 
             return $this->json($violations, Response::HTTP_BAD_REQUEST);
+            }
+
+            // Normalisation du pays
+            if ($commande->getPaysPrestation() !== null) {
+                $commande->setPaysPrestation(
+                    $this->normaliser->normaliserTexte(
+                        $commande->getPaysPrestation()
+                    )
+                );
+            }
+
+            // Validation de l'entité
+            $violations = $this->validator->validate($commande);
+
+            if (count($violations) > 0) {
+                if ($this->manager->getConnection()->isTransactionActive()) {
+                    $this->manager->getConnection()->rollBack();
+                }
+
+                return $this->json(
+                    $violations,
+                    Response::HTTP_BAD_REQUEST
+                );
             }
 
             // Vérification si le nombre d'invités évolue, et le cas échéant, vérification du stock et actualisation de tarif
