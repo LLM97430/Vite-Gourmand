@@ -16,7 +16,6 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Http\Attribute\CurrentUser;
 use Symfony\Component\Serializer\Normalizer\AbstractNormalizer;
-use Symfony\Component\Serializer\SerializerInterface;
 use App\Service\LivraisonService;
 use InvalidArgumentException;
 use Symfony\Contracts\HttpClient\Exception\TimeoutExceptionInterface;
@@ -29,6 +28,7 @@ use Doctrine\DBAL\LockMode;
 use Throwable;
 use Psr\Log\LoggerInterface;
 use App\Service\NormalisationService;
+use JsonException;
 use Symfony\Component\Serializer\Exception\PartialDenormalizationException;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 use Symfony\Component\Validator\ConstraintViolation;
@@ -41,13 +41,13 @@ final class CommandeController extends AbstractController
     public function __construct(
         private EntityManagerInterface $manager,
         private CommandeRepository $repository,
-        private SerializerInterface $serializer,
         private UrlGeneratorInterface $urlGenerator,
         private MenuRepository $menuRepository,
         private LivraisonService $livraisonService,
         private CommandeService $commandeService,
         private LoggerInterface $logger,
         private NormalisationService $normaliser,
+        private DenormalizerInterface $denormalizer,
         ) 
     {
     }
@@ -61,35 +61,60 @@ final class CommandeController extends AbstractController
             return new JsonResponse("Le corps de la requête est obligatoire", Response::HTTP_BAD_REQUEST, [], false);
         }
 
-        $data = json_decode($request->getContent(), true);
+        try {
+            $data = json_decode($request->getContent(), true, 8, JSON_THROW_ON_ERROR);
+        } catch (JsonException $exception) {
+            return new JsonResponse($exception->getMessage(), Response::HTTP_BAD_REQUEST);
+        } 
+
+        if (!is_array($data) || (!array_key_exists('menu', $data)) || (!is_int($data['menu'])) || $data['menu']<1 ) {
+            return new JsonResponse("Votre requête n'est pas au format attendu", Response::HTTP_BAD_REQUEST);
+        }
+
         $menuId = $data['menu'];
         $menu = $this->menuRepository->find($menuId);
+        unset($data['menu']);
 
         
         
         // Vérification que le menu (critère obligatoire de la requête "commande") existe bien en base
         if(!$menu) {
-            return new JsonResponse("Ce menu n'existe pas", Response::HTTP_BAD_REQUEST, [], false);
+            return new JsonResponse("Ce menu n'existe pas", Response::HTTP_BAD_REQUEST);
         }
 
         // Désérialisation des champs de la requête
-        $commande = $this->serializer->deserialize(
-            $request->getContent(), 
-            Commande::class, 
-            'json',
-            [
-                AbstractNormalizer::ATTRIBUTES => [
-                    'datePrestation', 
-                    'heureLivraison', 
-                    'nombrePersonne', 
-                    'pretMateriel',
-                    'adressePrestation',
-                    'codePostalPrestation',
-                    'villePrestation',
-                    'paysPrestation',
+        try {
+            $commande = $this->denormalizer->denormalize(
+                $data, 
+                Commande::class, 
+                'json',
+                [
+                    AbstractNormalizer::ATTRIBUTES => [
+                        'datePrestation', 
+                        'heureLivraison', 
+                        'nombrePersonne', 
+                        'pretMateriel',
+                        'adressePrestation',
+                        'codePostalPrestation',
+                        'villePrestation',
+                        'paysPrestation',
+                    ],
+                    AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false,
+                    DenormalizerInterface::COLLECT_EXTRA_ATTRIBUTES_ERRORS => true,
                 ]
-            ]
-        );
+            );
+        } catch (PartialDenormalizationException $exception) {
+            $violations = new ConstraintViolationList();
+
+            if (null !== $extraAttributesError = $exception->getExtraAttributesError()) {
+                foreach ($extraAttributesError->getExtraAttributes() as $extraAttribute) {
+                    $violations->add(new ConstraintViolation("Cet attribut n'est pas autorisé.", '', [], null, $extraAttribute, null));
+                }
+            }
+
+            // retourne la liste des violations à l'utilisateur
+            return $this->json($violations, Response::HTTP_BAD_REQUEST);
+            }
 
         // Complétude de la ligne "commande" 1/2
         $commande->setMenu($menu);
@@ -198,6 +223,22 @@ final class CommandeController extends AbstractController
 
     #[Route('/{numeroCommande}', name: 'edit', methods: ['PATCH'])]
     public function edit(int $numeroCommande, Request $request, #[CurrentUser] Utilisateur $utilisateur): Response{
+
+        // Vérification de la complétude du champ de la requête
+        if(trim($request->getContent()) === "") {
+            return new JsonResponse("Le corps de la requête est obligatoire", Response::HTTP_BAD_REQUEST, [], false);
+        }
+
+        try {
+            $data = json_decode($request->getContent(), true, 8, JSON_THROW_ON_ERROR);
+        } catch (JsonException $exception) {
+            return new JsonResponse($exception->getMessage(), Response::HTTP_BAD_REQUEST);
+        } 
+
+        if (!is_array($data) || empty($data)) {
+            return new JsonResponse("Votre requête n'est pas au format attendu", Response::HTTP_BAD_REQUEST);
+        }
+        
         $commande = $this->repository->find($numeroCommande);
 
         // Erreur en cas de commande non identifiée
@@ -241,8 +282,8 @@ final class CommandeController extends AbstractController
             
             // Désérialisation des données de la requête
             try {
-                $commande = $this->serializer->deserialize(
-                    $request->getContent(),
+                $commande = $this->denormalizer->denormalize(
+                    $data,
                     Commande::class,
                     'json',
                     [
@@ -270,7 +311,7 @@ final class CommandeController extends AbstractController
                 }
             }
 
-            // ... return violation list to the user
+            // retourne la liste des violations à l'utilisateur
             if ($this->manager->getConnection()->isTransactionActive()) {
                 $this->manager->getConnection()->rollBack();
             }
