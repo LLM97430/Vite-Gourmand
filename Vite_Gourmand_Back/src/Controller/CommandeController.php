@@ -28,7 +28,6 @@ use App\Service\CommandeService;
 use Doctrine\DBAL\LockMode;
 use Throwable;
 use Psr\Log\LoggerInterface;
-use RuntimeException;
 
 //Route générale de la gestion des commandes
 #[Route('/api/commande', name: 'app_commande_')]
@@ -166,7 +165,7 @@ final class CommandeController extends AbstractController
         return $this->json($commande, Response::HTTP_CREATED, ["Location" => $location], ['groups' => ['commande:read']]);
     }
 
-        // Route permettant la consultation de commandes
+    // Route permettant la consultation de commandes
     #[Route('/{numeroCommande}', name: 'show', methods: ['GET'])]
     public function show(int $numeroCommande, #[CurrentUser] Utilisateur $utilisateur): Response
     {
@@ -198,21 +197,35 @@ final class CommandeController extends AbstractController
             throw $this->createNotFoundException("Il n'y a pas de commande identifiée {$numeroCommande}");
         }
 
-        // Récupération du créateur de la commande
-        $createurCommande = $commande->getUtilisateur()->getId();
+        $menu = $commande->getMenu();
+        $menuId = $menu->getId();
 
-        // Vérification de l'utilisateur tentant d'accéder à la commande (accès autorisé au créateur de la commande si la commande est encore en cours de traitement, ou à un employé)
-        if($createurCommande !== $utilisateur->getId() || ($commande->getStatut() !== "en cours de traitement") ) {
-            if(!($this->isGranted('ROLE_EMPLOYE')))  {
-                return new JsonResponse("Vous n'êtes pas autorisé à accéder à cette page", Response::HTTP_FORBIDDEN, [], false);
+
+        // Sécurisation transactionnelle du menu (et blocage des autres commandes pour écarter le risque de commandes simultanées)
+        try{
+            $this->manager->getConnection()->beginTransaction();            
+
+            $this->manager->refresh($commande, LockMode::PESSIMISTIC_WRITE);
+
+            // Récupération du créateur de la commande
+            $createurCommande = $commande->getUtilisateur()->getId();
+
+            // Vérification de l'utilisateur tentant d'accéder à la commande (accès autorisé au créateur de la commande si la commande est encore en cours de traitement, ou à un employé)
+            if($createurCommande !== $utilisateur->getId() || ($commande->getStatut() !== "en cours de traitement") ) {
+                if(!($this->isGranted('ROLE_EMPLOYE')))  {
+                    if ($this->manager->getConnection()->isTransactionActive()) {
+                        $this->manager->getConnection()->rollBack();
+                    }
+                    return new JsonResponse("Vous n'êtes pas autorisé à accéder à cette page", Response::HTTP_FORBIDDEN, [], false);
+                }
             }
-        }
 
-        // L'ancien nombre d'invités permettra de calculer le delta lors de la vérification du stock disponible et de son actualisation
-        $ancienNombrePersonnes = $commande->getNombrePersonne();
+            // L'ancien nombre d'invités permettra de calculer le delta lors de la vérification du stock disponible et de son actualisation
+            $ancienNombrePersonnes = $commande->getNombrePersonne();
+            $this->manager->refresh($menu, LockMode::PESSIMISTIC_WRITE);
 
-        // Désérialisation des données de la requête
-        $commande = $this->serializer->deserialize(
+            // Désérialisation des données de la requête
+            $commande = $this->serializer->deserialize(
             $request->getContent(),
             Commande::class,
             'json',
@@ -231,27 +244,35 @@ final class CommandeController extends AbstractController
             ]
         );
 
-        // Vérification si le nombre d'invités évolue, et le cas échéant, vérification du stock et actualisation de tarif
-        if($ancienNombrePersonnes != $commande->getNombrePersonne()) {
-            try {
+            // Vérification si le nombre d'invités évolue, et le cas échéant, vérification du stock et actualisation de tarif
+            if($ancienNombrePersonnes != $commande->getNombrePersonne()) {
                 $this->commandeService->verifierDisponibiliteMenu($commande, $ancienNombrePersonnes);
-            } catch (InvalidArgumentException $exception) {
-                return new JsonResponse($exception->getMessage(), Response::HTTP_BAD_REQUEST, [], false);
-            }
-
-            try {
                 $commande->setPrixMenu($this->commandeService->calculerPrixMenu($commande));
-            } catch (InvalidArgumentException $exception) {
-                return new JsonResponse($exception->getMessage(), Response::HTTP_BAD_REQUEST, [], false);
+                }
+
+            $this->commandeService->actualiserStockMenu($commande,$ancienNombrePersonnes);
+            $this->manager->persist($commande);
+            $this->manager->flush();
+            $this->manager->getConnection()->commit();
+        } catch (InvalidArgumentException $exception) {
+            if ($this->manager->getConnection()->isTransactionActive()) {
+                $this->manager->getConnection()->rollBack();
             }
-        }
+            return new JsonResponse($exception->getMessage(), Response::HTTP_BAD_REQUEST, [], false);
+        } catch (Throwable $exception) {
+            if ($this->manager->getConnection()->isTransactionActive()) {
+                $this->manager->getConnection()->rollBack();
+            }
+            $this->logger->error("Échec de la modification d'une commande", [
+                "Type d'erreur" => '500 error', 
+                "Message" => "Échec de la modification d'une commande", 
+                "menu concerné" => $menuId,
+                "exception" => $exception
+                ]);
+            return new JsonResponse("Malheureusement, votre commande n'a pas pu être modifiée.", Response::HTTP_INTERNAL_SERVER_ERROR, [], false);
+        } 
 
-
-        $this->commandeService->actualiserStockMenu($commande, $ancienNombrePersonnes);
-        $this->manager->flush();
-
-        return new JsonResponse(null, Response::HTTP_NO_CONTENT);
-        
+        return new JsonResponse(null, Response::HTTP_NO_CONTENT);        
     }
 
     // Route permettant la suppression de commandes
