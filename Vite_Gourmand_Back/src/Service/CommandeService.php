@@ -3,9 +3,14 @@
 namespace App\Service;
 
 use App\Entity\Commande;
+use App\Service\LivraisonService;
 
 class CommandeService 
 {
+   public function __construct(
+      private LivraisonService $livraisonService,
+   ) 
+   {}
 
    public function calculerPrixMenu(Commande $commande):float {
       $menu = $commande->getMenu();
@@ -28,8 +33,11 @@ class CommandeService
       return $prixPrestation;
    }
 
-   public function actualiserPrixLivraison():void {
-
+   public function actualiserPrixLivraison(Commande $commande):void {
+      $adresse = $commande->getAdressePrestation();
+      $codePostal = $commande->getCodePostalPrestation();
+      $ville = $commande->getVillePrestation();
+      $commande->setPrixLivraison($this->livraisonService->calculerPrixLivraison($adresse, $codePostal, $ville));
    }
 
    public function actualiserRestitutionMateriel(): void {

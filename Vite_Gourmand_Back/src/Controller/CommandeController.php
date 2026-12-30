@@ -28,6 +28,7 @@ use App\Service\CommandeService;
 use Doctrine\DBAL\LockMode;
 use Throwable;
 use Psr\Log\LoggerInterface;
+use App\Service\NormalisationService;
 
 //Route générale de la gestion des commandes
 #[Route('/api/commande', name: 'app_commande_')]
@@ -42,6 +43,7 @@ final class CommandeController extends AbstractController
         private LivraisonService $livraisonService,
         private CommandeService $commandeService,
         private LoggerInterface $logger,
+        private NormalisationService $normaliser,
         ) 
     {
     }
@@ -200,7 +202,6 @@ final class CommandeController extends AbstractController
         $menu = $commande->getMenu();
         $menuId = $menu->getId();
 
-
         // Sécurisation transactionnelle du menu (et blocage des autres commandes pour écarter le risque de commandes simultanées)
         try{
             $this->manager->getConnection()->beginTransaction();            
@@ -222,8 +223,16 @@ final class CommandeController extends AbstractController
 
             // L'ancien nombre d'invités permettra de calculer le delta lors de la vérification du stock disponible et de son actualisation
             $ancienNombrePersonnes = $commande->getNombrePersonne();
+
+            $ancienneAdresse = $this->normaliser->normaliserTexte($commande->getAdressePrestation());
+
+            $ancienCodePostal = $this->normaliser->normaliserTexte($commande->getCodePostalPrestation());
+
+            $ancienneVille = $this->normaliser->normaliserTexte($commande->getVillePrestation());
+
             $this->manager->refresh($menu, LockMode::PESSIMISTIC_WRITE);
 
+            
             // Désérialisation des données de la requête
             $commande = $this->serializer->deserialize(
             $request->getContent(),
@@ -242,6 +251,7 @@ final class CommandeController extends AbstractController
                 ],
                 AbstractNormalizer::OBJECT_TO_POPULATE => $commande
             ]
+            
         );
 
             // Vérification si le nombre d'invités évolue, et le cas échéant, vérification du stock et actualisation de tarif
@@ -251,6 +261,15 @@ final class CommandeController extends AbstractController
                 }
 
             $this->commandeService->actualiserStockMenu($commande,$ancienNombrePersonnes);
+            if(
+                $ancienneAdresse !== $this->normaliser->normaliserTexte($commande->getAdressePrestation())
+                ||
+                $ancienCodePostal !== $this->normaliser->normaliserTexte($commande->getCodePostalPrestation())
+                || 
+                $ancienneVille !== $this->normaliser->normaliserTexte($commande->getVillePrestation())
+            ) {
+                $this->commandeService->actualiserPrixLivraison($commande);
+            }
             $this->manager->persist($commande);
             $this->manager->flush();
             $this->manager->getConnection()->commit();
@@ -259,19 +278,33 @@ final class CommandeController extends AbstractController
                 $this->manager->getConnection()->rollBack();
             }
             return new JsonResponse($exception->getMessage(), Response::HTTP_BAD_REQUEST, [], false);
+        } catch (TimeoutExceptionInterface $exception) {
+            if ($this->manager->getConnection()->isTransactionActive()) {
+                $this->manager->getConnection()->rollBack();
+            }
+            return new JsonResponse("Le service de livraison met trop de temps à répondre.", Response::HTTP_GATEWAY_TIMEOUT, [], false);
+        } catch(TransportExceptionInterface $exception) {
+            if ($this->manager->getConnection()->isTransactionActive()) {
+                $this->manager->getConnection()->rollBack();
+            }
+            return new JsonResponse("Le service de livraison est temporairement indisponible.", Response::HTTP_SERVICE_UNAVAILABLE, [], false);
+        } catch(ClientExceptionInterface | ServerExceptionInterface | DecodingExceptionInterface $exception) {
+            if ($this->manager->getConnection()->isTransactionActive()) {
+                $this->manager->getConnection()->rollBack();
+            }
+            return new JsonResponse("Le service de livraison a retourné une réponse inexploitable.", Response::HTTP_BAD_GATEWAY, [], false);
         } catch (Throwable $exception) {
             if ($this->manager->getConnection()->isTransactionActive()) {
                 $this->manager->getConnection()->rollBack();
             }
             $this->logger->error("Échec de la modification d'une commande", [
-                "Type d'erreur" => '500 error', 
-                "Message" => "Échec de la modification d'une commande", 
-                "menu concerné" => $menuId,
-                "exception" => $exception
-                ]);
+            "Type d'erreur" => '500 error', 
+            "Message" => "Échec de la modification d'une commande", 
+            "menu concerné" => $menuId,
+            "exception" => $exception
+            ]);
             return new JsonResponse("Malheureusement, votre commande n'a pas pu être modifiée.", Response::HTTP_INTERNAL_SERVER_ERROR, [], false);
-        } 
-
+        }
         return new JsonResponse(null, Response::HTTP_NO_CONTENT);        
     }
 

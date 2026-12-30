@@ -3,6 +3,7 @@
 namespace App\Service;
 
 use Symfony\Contracts\HttpClient\HttpClientInterface;
+use App\Service\NormalisationService;
 
 class LivraisonService 
 {
@@ -12,6 +13,7 @@ class LivraisonService
 
    public function __construct(
       private HttpClientInterface $clientInterface,
+      private NormalisationService $normaliser,
    )   
    {
    }
@@ -22,6 +24,7 @@ class LivraisonService
       string $ville,
    ):float 
    {
+
       //Utilisation de l'API de Geocodage pour calculer la distance entre le lieu de la prestation et Bordeaux et les frais de livraison correspondants
       $resultatGeocodage = $this->geocoderAdresse($adresse, $codePostal, $ville); //Géocodage de l'adresse de la prestation
       if(empty($resultatGeocodage["features"]) 
@@ -62,9 +65,12 @@ class LivraisonService
          || ($resultatGeocodage['features'][0]['properties']['postcode'] !== $codePostal)) {
          throw new \InvalidArgumentException("Le code postal de la commune de prestation ne correspond pas au celui du résultat identifié");
       }
-      if(empty($resultatGeocodage['features'][0]['properties']['city']) 
-         || !is_string($resultatGeocodage['features'][0]['properties']['city']) 
-         || mb_strtolower(trim($resultatGeocodage['features'][0]['properties']['city'])) !== mb_strtolower(trim($ville))) {
+      if(
+         empty($resultatGeocodage['features'][0]['properties']['city']) 
+         || 
+         !is_string($resultatGeocodage['features'][0]['properties']['city']) 
+         || 
+         $this->normaliser->normaliserTexte($resultatGeocodage['features'][0]['properties']['city']) !== $this->normaliser->normaliserTexte(($ville))) {
          throw new \InvalidArgumentException("La commune de prestation ne correspond pas à celle du résultat identifié");
       }
       if($resultatGeocodage['features'][0]['properties']['citycode'] !== self::CODE_INSEE_BORDEAUX) {
