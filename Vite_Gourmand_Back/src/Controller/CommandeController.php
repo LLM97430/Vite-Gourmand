@@ -29,6 +29,10 @@ use Doctrine\DBAL\LockMode;
 use Throwable;
 use Psr\Log\LoggerInterface;
 use App\Service\NormalisationService;
+use Symfony\Component\Serializer\Exception\PartialDenormalizationException;
+use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
+use Symfony\Component\Validator\ConstraintViolation;
+use Symfony\Component\Validator\ConstraintViolationList;
 
 //Route générale de la gestion des commandes
 #[Route('/api/commande', name: 'app_commande_')]
@@ -60,6 +64,8 @@ final class CommandeController extends AbstractController
         $data = json_decode($request->getContent(), true);
         $menuId = $data['menu'];
         $menu = $this->menuRepository->find($menuId);
+
+        
         
         // Vérification que le menu (critère obligatoire de la requête "commande") existe bien en base
         if(!$menu) {
@@ -234,25 +240,43 @@ final class CommandeController extends AbstractController
 
             
             // Désérialisation des données de la requête
-            $commande = $this->serializer->deserialize(
-            $request->getContent(),
-            Commande::class,
-            'json',
-            [
-                AbstractNormalizer::ATTRIBUTES => [
-                    'datePrestation', 
-                    'heureLivraison', 
-                    'nombrePersonne', 
-                    'pretMateriel',
-                    'adressePrestation',
-                    'codePostalPrestation',
-                    'villePrestation',
-                    'paysPrestation',
-                ],
-                AbstractNormalizer::OBJECT_TO_POPULATE => $commande
-            ]
-            
-        );
+            try {
+                $commande = $this->serializer->deserialize(
+                    $request->getContent(),
+                    Commande::class,
+                    'json',
+                    [
+                        AbstractNormalizer::ATTRIBUTES => [
+                            'datePrestation', 
+                            'heureLivraison', 
+                            'nombrePersonne', 
+                            'pretMateriel',
+                            'adressePrestation',
+                            'codePostalPrestation',
+                            'villePrestation',
+                            'paysPrestation',
+                        ],
+                        AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false,
+                        DenormalizerInterface::COLLECT_EXTRA_ATTRIBUTES_ERRORS => true,
+                        AbstractNormalizer::OBJECT_TO_POPULATE => $commande
+                    ]
+                );
+            } catch (PartialDenormalizationException $exception) {
+            $violations = new ConstraintViolationList();
+
+            if (null !== $extraAttributesError = $exception->getExtraAttributesError()) {
+                foreach ($extraAttributesError->getExtraAttributes() as $extraAttribute) {
+                    $violations->add(new ConstraintViolation("Cet attribut n'est pas autorisé.", '', [], null, $extraAttribute, null));
+                }
+            }
+
+            // ... return violation list to the user
+            if ($this->manager->getConnection()->isTransactionActive()) {
+                $this->manager->getConnection()->rollBack();
+            }
+
+            return $this->json($violations, Response::HTTP_BAD_REQUEST);
+            }
 
             // Vérification si le nombre d'invités évolue, et le cas échéant, vérification du stock et actualisation de tarif
             if($ancienNombrePersonnes != $commande->getNombrePersonne()) {
