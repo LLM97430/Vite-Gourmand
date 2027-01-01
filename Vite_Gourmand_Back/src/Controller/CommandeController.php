@@ -275,13 +275,29 @@ final class CommandeController extends AbstractController
             $createurCommande = $commande->getUtilisateur()->getId();
 
             // Vérification de l'utilisateur tentant d'accéder à la commande (accès autorisé au créateur de la commande si la commande est encore en cours de traitement, ou à un employé)
-            if($createurCommande !== $utilisateur->getId() || ($commande->getStatut() !== "en cours de traitement") ) {
+            if($createurCommande !== $utilisateur->getId()) {
                 if(!($this->isGranted('ROLE_EMPLOYE')))  {
                     if ($this->manager->getConnection()->isTransactionActive()) {
                         $this->manager->getConnection()->rollBack();
                     }
-                    return new JsonResponse("Vous n'êtes pas autorisé à accéder à cette page", Response::HTTP_FORBIDDEN, [], false);
+                return new JsonResponse("Vous n'êtes pas autorisé à accéder à cette page", Response::HTTP_FORBIDDEN, [], false);
                 }
+            }
+
+            // Vérification que le statut de la commande n'est ni annulée ni terminée
+            if(in_array($commande->getStatut(), ["annulée", "terminée"], true)) {
+                if ($this->manager->getConnection()->isTransactionActive()) {
+                    $this->manager->getConnection()->rollBack();
+                }
+            return new JsonResponse("L'avancement de votre commande ne permet plus sa modification", Response::HTTP_CONFLICT, [], false);
+            }
+
+            // Vérification que lutilisateur est employé et la commande plus en cours de traitement
+            if(!($this->isGranted('ROLE_EMPLOYE')) && $commande->getStatut()!=="en cours de traitement") {
+                if ($this->manager->getConnection()->isTransactionActive()) {
+                    $this->manager->getConnection()->rollBack();
+                }
+                return new JsonResponse("Vous n'êtes pas autorisé à accéder à cette page", Response::HTTP_FORBIDDEN, [], false);
             }
 
             // L'ancien nombre d'invités permettra de calculer le delta lors de la vérification du stock disponible et de son actualisation
@@ -417,6 +433,70 @@ final class CommandeController extends AbstractController
         return new JsonResponse(null, Response::HTTP_NO_CONTENT);        
     }
 
+        // Route permettant l'annulation de commandes
+    #[Route('/{numeroCommande}/annulation', name: 'cancel', methods: ['PATCH'])]
+    public function cancel(int $numeroCommande, #[CurrentUser] Utilisateur $utilisateur): Response{
+        $commande = $this->repository->find($numeroCommande);
+
+        if(!$commande){
+            throw $this->createNotFoundException("Il n'y a pas de commande identifiée {$numeroCommande}");
+        }
+
+
+        // Sécurisation transactionnelle en cas d'annulation par le propriétaire de la commande, l'employé et l'administrateur simultanément
+        try {
+            $this->manager->getConnection()->beginTransaction();
+            $this->manager->refresh($commande, LockMode::PESSIMISTIC_WRITE);
+
+            // Récupération du créateur de la commande
+            $createurCommande = $commande->getUtilisateur()->getId();
+
+            // Vérification de l'utilisateur tentant d'accéder à la commande (accès autorisé au créateur de la commande si la commande est encore en cours de traitement, ou à un employé)
+            if($createurCommande !== $utilisateur->getId()) {
+                if(!($this->isGranted('ROLE_EMPLOYE')))  {
+                    if ($this->manager->getConnection()->isTransactionActive()) {
+                        $this->manager->getConnection()->rollBack();
+                    }
+                return new JsonResponse("Vous n'êtes pas autorisé à accéder à cette page", Response::HTTP_FORBIDDEN, [], false);
+                }
+            }
+
+            // Vérification que le statut de la commande est encore "en cours de traitement"
+            if($commande->getStatut() !== "en cours de traitement") {
+                if ($this->manager->getConnection()->isTransactionActive()) {
+                    $this->manager->getConnection()->rollBack();
+                }
+            return new JsonResponse("L'avancement de votre commande ne permet plus son annulation", Response::HTTP_CONFLICT, [], false);
+            }
+
+            $menu = $commande->getMenu();
+            $this->manager->refresh($menu, LockMode::PESSIMISTIC_WRITE);
+
+            $commande->setStatut("annulée");
+            $menu->setQuantiteRestante($menu->getQuantiteRestante()+$commande->getNombrePersonne());
+
+            $this->manager->flush();
+            $this->manager->getConnection()->commit();
+            return $this->json(['message'=>"La commande est annulée."]);
+        } catch (InvalidArgumentException $exception) {
+            if ($this->manager->getConnection()->isTransactionActive()) {
+                $this->manager->getConnection()->rollBack();
+            }
+            return new JsonResponse($exception->getMessage(), Response::HTTP_BAD_REQUEST, [], false);
+        } catch (Throwable $exception) {
+            if ($this->manager->getConnection()->isTransactionActive()) {
+                $this->manager->getConnection()->rollBack();
+            }
+            $this->logger->error("Échec de l'annulation d'une commande", [
+            "Type d'erreur" => '500 error', 
+            "Message" => "Échec de l'annulation d'une commande", 
+            "commande concernée" => $commande->getNumeroCommande(),
+            "exception" => $exception
+            ]);
+            return new JsonResponse("Malheureusement, votre commande n'a pas pu être annulée.", Response::HTTP_INTERNAL_SERVER_ERROR, [], false);
+        }
+    }
+
     // Route permettant la suppression de commandes
     #[Route('/{numeroCommande}', name: 'delete', methods: ['DELETE'])]
     public function delete(int $numeroCommande): Response{
@@ -430,9 +510,9 @@ final class CommandeController extends AbstractController
             return new JsonResponse("Vous n'êtes pas autorisé à accéder à cette page", Response::HTTP_FORBIDDEN, [], false);
         }
 
-    $this->manager->remove($commande);
-    $this->manager->flush();
+        $this->manager->remove($commande);
+        $this->manager->flush();
 
-    return $this->json(['message'=>"La commande est supprimée."]);
+        return $this->json(['message'=>"La commande est supprimée."]);
     }
 }
