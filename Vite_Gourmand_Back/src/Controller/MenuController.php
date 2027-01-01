@@ -3,14 +3,17 @@
 namespace App\Controller;
 
 use App\Entity\Menu;
+use Psr\Log\LoggerInterface;
 use App\Entity\Plat;
 use App\Entity\Regime;
 use App\Entity\Theme;
+use App\Repository\CommandeRepository;
 use App\Repository\MenuRepository;
 use App\Repository\PlatRepository;
 use App\Repository\RegimeRepository;
 use App\Repository\ThemeRepository;
 use App\Service\DenormalisationService;use App\Service\NormalisationService;
+use Doctrine\DBAL\LockMode;
 use Doctrine\ORM\EntityManagerInterface;
 use JsonException;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
@@ -24,7 +27,7 @@ use OpenApi\Attributes as OA;
 use Symfony\Component\Serializer\Exception\PartialDenormalizationException;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
-
+use Throwable;
 
     #[Route('/api/menu', name: 'app_menu_')]
     final class MenuController extends AbstractController
@@ -38,7 +41,9 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
             private ValidatorInterface $validator,
             private RegimeRepository $regimeRepository,
             private ThemeRepository $themeRepository,
-            private PlatRepository $platRepository
+            private PlatRepository $platRepository,
+            private CommandeRepository $commandeRepository,
+            private LoggerInterface $logger,
             )
         {
         }
@@ -238,7 +243,7 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
             return $this->json($menu, Response::HTTP_CREATED, ["Location" => $location], ['groups' => ['menu:read']]);
             }
 
-        #[Route('/{id]', name: 'show', methods: ['GET'])]
+        #[Route('/{id}', name: 'show', methods: ['GET'])]
         #[OA\Get(
             path: '/api/menu/{id}',
             summary: "Affichage des menus",
@@ -454,106 +459,150 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
                 throw $this->createNotFoundException("Il n'y a pas de menu identifié {$id}");
             }
 
-            // Modification du régime s'il est présent dans la requête
-            if(array_key_exists('regime', $data)) {
-                if( 
-                    (!is_int($data['regime'])) || 
-                    ($data['regime'] < 1)
+            try{
+                $this->manager->getConnection()->beginTransaction();
+                $this->manager->refresh($menu, LockMode::PESSIMISTIC_WRITE);
+
+                // Modification du régime s'il est présent dans la requête
+                if(array_key_exists('regime', $data)) {
+                    if( 
+                        (!is_int($data['regime'])) || 
+                        ($data['regime'] < 1)
+                        ) {
+                        if ($this->manager->getConnection()->isTransactionActive()) {
+                            $this->manager->getConnection()->rollBack();
+                        }
+                        return new JsonResponse("Votre requête n'est pas au format attendu", Response::HTTP_BAD_REQUEST);
+                    }
+                    $regimeId = $data['regime'];
+                    $regime = $this->regimeRepository->find($regimeId);
+                    if(!$regime) {
+                        if ($this->manager->getConnection()->isTransactionActive()) {
+                            $this->manager->getConnection()->rollBack();
+                        }
+                        return new JsonResponse("Il n'y a pas de régime identifié.", Response::HTTP_BAD_REQUEST);
+                    }
+                    unset($data['regime']);
+                    $menu->setRegime($regime);
+                }
+
+                // Modification du thème s'il est présent dans la requête
+                if(array_key_exists('theme', $data)) {
+                    if( 
+                        (!is_int($data['theme'])) || 
+                        ($data['theme'] < 1)
+                        ) {
+                        if ($this->manager->getConnection()->isTransactionActive()) {
+                            $this->manager->getConnection()->rollBack();
+                        }
+                        return new JsonResponse("Votre thème n'est pas au format attendu", Response::HTTP_BAD_REQUEST);
+                    }
+                    $themeId = $data['theme'];
+                    $theme = $this->themeRepository->find($themeId);
+                    if(!$theme) {
+                        if ($this->manager->getConnection()->isTransactionActive()) {
+                            $this->manager->getConnection()->rollBack();
+                        }
+                        return new JsonResponse("Le thème n'existe pas.", Response::HTTP_BAD_REQUEST);
+                    }
+                    unset($data['theme']);
+                    $menu->setTheme($theme);
+                }
+
+                // Modification du plat s'il est présent dans la requête
+                if(array_key_exists('plat', $data)) {
+                    if(
+                        !is_array($data['plat']) ||
+                        empty($data['plat'])
                     ) {
-                    return new JsonResponse("Votre requête n'est pas au format attendu", Response::HTTP_BAD_REQUEST);
+                        if ($this->manager->getConnection()->isTransactionActive()) {
+                            $this->manager->getConnection()->rollBack();
+                        }
+                        return new JsonResponse("Votre plat n'est pas renseigné", Response::HTTP_BAD_REQUEST);
+                    }
+                    $platId = $data['plat'];
+                    $plats = [];
+                    foreach($platId as $plat) {
+                        if(!is_int($plat) || $plat <1) {
+                            if ($this->manager->getConnection()->isTransactionActive()) {
+                                $this->manager->getConnection()->rollBack();
+                            }
+                            return new JsonResponse("Le plat renseigné n'est pas au format attendu", Response::HTTP_BAD_REQUEST);
+                    }
+                    $currentPlat = $this->platRepository->find($plat);
+                    if($currentPlat === null) {
+                        if ($this->manager->getConnection()->isTransactionActive()) {
+                            $this->manager->getConnection()->rollBack();
+                        }
+                        return new JsonResponse("Le plat n'existe pas.", Response::HTTP_BAD_REQUEST);
+                    }
+                    array_push($plats, $currentPlat);
+                    };
+                    foreach($menu->getPlat() as $ancienPlat) {
+                        $menu->removePlat($ancienPlat);
+                    }
+                    foreach($plats as $nouveauPlat) {
+                        $menu->addPlat($nouveauPlat);
+                    }
+                    unset($data['plat']);
                 }
-                $regimeId = $data['regime'];
-                $regime = $this->regimeRepository->find($regimeId);
-                if(!$regime) {
-                return new JsonResponse("Il n'y a pas de régime identifié.", Response::HTTP_BAD_REQUEST);
-                }
-                unset($data['regime']);
-                $menu->setRegime($regime);
-            }
 
-            // Modification du thème s'il est présent dans la requête
-            if(array_key_exists('theme', $data)) {
-                if( 
-                    (!is_int($data['theme'])) || 
-                    ($data['theme'] < 1)
-                    ) {
-                    return new JsonResponse("Votre thème n'est pas au format attendu", Response::HTTP_BAD_REQUEST);
+                try {
+                    $menu = $this->denormalizer->denormalize(
+                        $data,
+                        Menu::class,
+                        'json',
+                        [
+                            AbstractNormalizer::ATTRIBUTES => [
+                                "titre",
+                                "nombrePersonneMinimum",
+                                "prixParPersonne",
+                                "description",
+                                "quantiteRestante",
+                                "regime",       
+                                "plat",
+                                "theme",                 
+                            ],
+                        AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false,
+                        DenormalizerInterface::COLLECT_EXTRA_ATTRIBUTES_ERRORS => true,
+                        DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+                        AbstractNormalizer::OBJECT_TO_POPULATE => $menu
+                        ]
+                    );
+                } catch (PartialDenormalizationException $exception) {
+                    if ($this->manager->getConnection()->isTransactionActive()) {
+                        $this->manager->getConnection()->rollBack();
+                    }
+                    $violations = $this->denormaliser->denormaliserDonnees($exception);
+                    return $this->json($violations, Response::HTTP_BAD_REQUEST);
                 }
-                $themeId = $data['theme'];
-                $theme = $this->themeRepository->find($themeId);
-                if(!$theme) {
-                return new JsonResponse("Le thème n'existe pas.", Response::HTTP_BAD_REQUEST);
-                }
-                unset($data['theme']);
-                $menu->setTheme($theme);
-            }
 
-            // Modification du plat s'il est présent dans la requête
-            if(array_key_exists('plat', $data)) {
-                if(
-                    !is_array($data['plat']) ||
-                    empty($data['plat'])
-                ) {
-                    return new JsonResponse("Votre plat n'est pas renseigné", Response::HTTP_BAD_REQUEST);
+                $violations = $this->validator->validate($menu);
+                if (count($violations)>0) {
+                    if ($this->manager->getConnection()->isTransactionActive()) {
+                        $this->manager->getConnection()->rollBack();
+                    }
+                    return $this->json(
+                        $violations,
+                        Response::HTTP_BAD_REQUEST,
+                    );
                 }
-                $platId = $data['plat'];
-                $plats = [];
-                foreach($platId as $plat) {
-                    if(!is_int($plat) || $plat <1) {
-                        return new JsonResponse("Le plat renseigné n'est pas au format attendu", Response::HTTP_BAD_REQUEST);
-                }
-                $currentPlat = $this->platRepository->find($plat);
-                if($currentPlat === null) {
-                    return new JsonResponse("Le plat n'existe pas.", Response::HTTP_BAD_REQUEST);
-                }
-                array_push($plats, $currentPlat);
-                };
-                foreach($menu->getPlat() as $ancienPlat) {
-                    $menu->removePlat($ancienPlat);
-                }
-                foreach($plats as $nouveauPlat) {
-                    $menu->addPlat($nouveauPlat);
-                }
-                unset($data['plat']);
-            }
 
-            try {
-                $menu = $this->denormalizer->denormalize(
-                    $data,
-                    Menu::class,
-                    'json',
-                    [
-                        AbstractNormalizer::ATTRIBUTES => [
-                            "titre",
-                            "nombrePersonneMinimum",
-                            "prixParPersonne",
-                            "description",
-                            "quantiteRestante",
-                            "regime",       
-                            "plat",
-                            "theme",                 
-                        ],
-                    AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false,
-                    DenormalizerInterface::COLLECT_EXTRA_ATTRIBUTES_ERRORS => true,
-                    DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
-                    AbstractNormalizer::OBJECT_TO_POPULATE => $menu
-                    ]
-                );
-            } catch (PartialDenormalizationException $exception) {
-            $violations = $this->denormaliser->denormaliserDonnees($exception);
-            return $this->json($violations, Response::HTTP_BAD_REQUEST);
-            }
-
-            $violations = $this->validator->validate($menu);
-            if (count($violations)>0) {
-                return $this->json(
-                    $violations,
-                    Response::HTTP_BAD_REQUEST,
-                );
-            }
-
-            $this->manager->persist($menu);
-            $this->manager->flush();
+                $this->manager->persist($menu);
+                $this->manager->flush();
+                $this->manager->getConnection()->commit();
+                } catch (Throwable $exception) {
+                    if ($this->manager->getConnection()->isTransactionActive()) {
+                        $this->manager->getConnection()->rollBack();
+                    }
+                    $this->logger->error("Échec de la modification d'un menu", [
+                    "Type d'erreur" => '500 error', 
+                    "Message" => "Échec de la modification d'un menu", 
+                    "menu concerné" => $id,
+                    "exception" => $exception
+                    ]);
+                    return new JsonResponse("Malheureusement, votre menu n'a pas pu être modifiée.", Response::HTTP_INTERNAL_SERVER_ERROR, [], false);
+                }
 
             return new JsonResponse(null, Response::HTTP_NO_CONTENT);
         }
@@ -597,8 +646,32 @@ use Symfony\Component\Validator\Validator\ValidatorInterface;
                 throw $this->createNotFoundException("Il n'y a pas de menu identifié {$id}");
             }
 
+            try{
+                $this->manager->getConnection()->beginTransaction();
+                $this->manager->refresh($menu, LockMode::PESSIMISTIC_WRITE);
+                if($this->commandeRepository->count(['menu' => $menu])  > 0) {
+                    if ($this->manager->getConnection()->isTransactionActive()) {
+                        $this->manager->getConnection()->rollBack();
+                    }
+                    return new JsonResponse("Il est impossible de supprimer un menu auquel une commande existante est associée.", Response::HTTP_CONFLICT);
+            }
+
             $this->manager->remove($menu);
             $this->manager->flush();
+            $this->manager->getConnection()->commit();
+
+        } catch (Throwable $exception) {
+            if ($this->manager->getConnection()->isTransactionActive()) {
+                $this->manager->getConnection()->rollBack();
+            }
+            $this->logger->error("Échec de la suppression d'un menu", [
+            "Type d'erreur" => '500 error', 
+            "Message" => "Échec de la suppression d'un menu", 
+            "menu concerné" => $id,
+            "exception" => $exception
+            ]);
+            return new JsonResponse("Malheureusement, votre menu n'a pas pu être supprimé.", Response::HTTP_INTERNAL_SERVER_ERROR, [], false);
+        }
 
             return $this->json(['message' => "Ce menu a été supprimé"]);
         }
