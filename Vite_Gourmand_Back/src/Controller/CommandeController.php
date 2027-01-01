@@ -24,6 +24,7 @@ use Symfony\Contracts\HttpClient\Exception\ClientExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\ServerExceptionInterface;
 use Symfony\Contracts\HttpClient\Exception\DecodingExceptionInterface;
 use App\Service\CommandeService;
+use App\Service\DenormalisationService;
 use Doctrine\DBAL\LockMode;
 use Throwable;
 use Psr\Log\LoggerInterface;
@@ -34,7 +35,6 @@ use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
-
 
 //Route générale de la gestion des commandes
 #[Route('/api/commande', name: 'app_commande_')]
@@ -51,6 +51,7 @@ final class CommandeController extends AbstractController
         private NormalisationService $normaliser,
         private DenormalizerInterface $denormalizer,
         private ValidatorInterface $validator,
+        private DenormalisationService $denormaliser,
         ) 
     {
     }
@@ -103,19 +104,12 @@ final class CommandeController extends AbstractController
                         'paysPrestation',
                     ],
                     AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false,
-                    DenormalizerInterface::COLLECT_EXTRA_ATTRIBUTES_ERRORS => true,
+                        DenormalizerInterface::COLLECT_EXTRA_ATTRIBUTES_ERRORS => true,
+                        DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
                 ]
             );
-        } catch (PartialDenormalizationException $exception) {
-            $violations = new ConstraintViolationList();
-
-            if (null !== $extraAttributesError = $exception->getExtraAttributesError()) {
-                foreach ($extraAttributesError->getExtraAttributes() as $extraAttribute) {
-                    $violations->add(new ConstraintViolation("Cet attribut n'est pas autorisé.", '', [], null, $extraAttribute, null));
-                }
-            }
-
-            // retourne la liste des violations à l'utilisateur
+        }catch (PartialDenormalizationException $exception) {
+            $violations = $this->denormaliser->denormaliserDonnees($exception);
             return $this->json($violations, Response::HTTP_BAD_REQUEST);
             }
 
@@ -333,24 +327,19 @@ final class CommandeController extends AbstractController
                         ],
                         AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false,
                         DenormalizerInterface::COLLECT_EXTRA_ATTRIBUTES_ERRORS => true,
+                        DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
                         AbstractNormalizer::OBJECT_TO_POPULATE => $commande
                     ]
                 );
             } catch (PartialDenormalizationException $exception) {
-            $violations = new ConstraintViolationList();
-
-            if (null !== $extraAttributesError = $exception->getExtraAttributesError()) {
-                foreach ($extraAttributesError->getExtraAttributes() as $extraAttribute) {
-                    $violations->add(new ConstraintViolation("Cet attribut n'est pas autorisé.", '', [], null, $extraAttribute, null));
-                }
-            }
+            $violations = $this->denormaliser->denormaliserDonnees($exception);
 
             // retourne la liste des violations à l'utilisateur
             if ($this->manager->getConnection()->isTransactionActive()) {
                 $this->manager->getConnection()->rollBack();
             }
-
             return $this->json($violations, Response::HTTP_BAD_REQUEST);
+
             }
 
             // Normalisation du pays
