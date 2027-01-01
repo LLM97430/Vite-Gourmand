@@ -6,6 +6,7 @@ use App\Repository\AllergeneRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Serializer\Attribute\Groups;
 
 #[ORM\Entity(repositoryClass: AllergeneRepository::class)]
 class Allergene
@@ -16,6 +17,7 @@ class Allergene
     private ?int $id = null;
 
     #[ORM\Column(length: 50)]
+    #[Groups(['plat:read', 'menu:read'])]
     private ?string $libelle = null;
 
     /**

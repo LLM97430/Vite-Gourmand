@@ -32,8 +32,6 @@ use App\Service\NormalisationService;
 use JsonException;
 use Symfony\Component\Serializer\Exception\PartialDenormalizationException;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
-use Symfony\Component\Validator\ConstraintViolation;
-use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
 //Route générale de la gestion des commandes
@@ -71,7 +69,12 @@ final class CommandeController extends AbstractController
             return new JsonResponse($exception->getMessage(), Response::HTTP_BAD_REQUEST);
         } 
 
-        if (!is_array($data) || (!array_key_exists('menu', $data)) || (!is_int($data['menu'])) || $data['menu']<1 ) {
+        if (
+            !is_array($data) || 
+            (!array_key_exists('menu', $data)) || 
+            (!is_int($data['menu'])) || 
+            $data['menu']<1
+            ) {
             return new JsonResponse("Votre requête n'est pas au format attendu", Response::HTTP_BAD_REQUEST);
         }
 
@@ -104,8 +107,8 @@ final class CommandeController extends AbstractController
                         'paysPrestation',
                     ],
                     AbstractNormalizer::ALLOW_EXTRA_ATTRIBUTES => false,
-                        DenormalizerInterface::COLLECT_EXTRA_ATTRIBUTES_ERRORS => true,
-                        DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+                    DenormalizerInterface::COLLECT_EXTRA_ATTRIBUTES_ERRORS => true,
+                    DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
                 ]
             );
         }catch (PartialDenormalizationException $exception) {

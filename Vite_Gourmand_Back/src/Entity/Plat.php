@@ -8,6 +8,8 @@ use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Serializer\Attribute\Groups;
+use Symfony\Component\Validator\Mapping\ClassMetadata;
+use Symfony\Component\Validator\Constraints as Assert;
 
 
 #[ORM\Entity(repositoryClass: PlatRepository::class)]
@@ -19,18 +21,18 @@ class Plat
     private ?int $id = null;
 
     #[ORM\Column(length: 50)]
-    #[Groups(['plat:read'])]
+    #[Groups(['plat:read', 'menu:read'])]
     private ?string $titrePlat = null;
 
     #[ORM\Column(type: Types::BLOB)]
-    //#[Groups(['plat:read'])]
+    #[Groups(['plat:read'])]
     private mixed $photo = null;
 
     /**
      * @var Collection<int, Allergene>
      */
     #[ORM\ManyToMany(targetEntity: Allergene::class, inversedBy: 'plats')]
-    #[Groups(['plat:read'])]
+    #[Groups(['plat:read', 'menu:read'])]
     private Collection $allergene;
 
     public function __construct()
@@ -92,5 +94,34 @@ class Plat
         $this->allergene->removeElement($allergene);
 
         return $this;
+    }
+
+    public static function loadValidatorMetadata(ClassMetadata $metadata): void
+    {
+        $metadata->addPropertyConstraint('titrePlat', new Assert\NotBlank(
+            message: "Le titre du plat doit être renseigné."
+        ));
+
+        $metadata->addPropertyConstraint('titrePlat', new Assert\Type(
+            type: 'string',
+            message: "Le titre du plat n'est pas au format requis.",
+        ));
+
+        $metadata->addPropertyConstraint('titrePlat', new Assert\Length(
+            max:50,
+            min:1,            
+            minMessage : "Le titre du plat ne peut être vide.",
+            maxMessage : "Le titre du plat ne peut dépasser les 50 caractères.",
+        ));
+
+
+        $metadata->addPropertyConstraint('photo', new Assert\NotBlank(
+            message: "Le titre du plat doit être renseigné."
+        ));
+
+        $metadata->addPropertyConstraint('allergene', new Assert\NotNull(
+            message: "Le theme du plat doit être renseigné."
+        ));
+
     }
 }

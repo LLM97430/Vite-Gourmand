@@ -18,7 +18,7 @@ class Theme
     private ?int $id = null;
 
     #[ORM\Column(length: 50)]
-    #[Groups(['theme:read'])]
+    #[Groups(['theme:read', 'menu:read'])]
     private ?string $libelle = null;
 
     /**

@@ -4,6 +4,8 @@ namespace App\Entity;
 
 use App\Repository\RegimeRepository;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Component\Serializer\Attribute\Groups;
+
 
 #[ORM\Entity(repositoryClass: RegimeRepository::class)]
 class Regime
@@ -14,6 +16,7 @@ class Regime
     private ?int $id = null;
 
     #[ORM\Column(length: 50)]
+    #[Groups(['plat:read', 'menu:read'])]
     private ?string $libelle = null;
 
     public function getId(): ?int

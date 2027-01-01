@@ -7,6 +7,8 @@ use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Serializer\Attribute\Groups;
+use Symfony\Component\Validator\Mapping\ClassMetadata;
+use Symfony\Component\Validator\Constraints as Assert;
 
 #[ORM\Entity(repositoryClass: MenuRepository::class)]
 class Menu
@@ -14,7 +16,7 @@ class Menu
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
-    #[Groups(["commande:read"])]
+    #[Groups(["menu:read", "commande:read"])]
     private ?int $id = null;
 
     #[ORM\Column(length: 50)]
@@ -29,7 +31,7 @@ class Menu
     #[Groups(['menu:read'])]
     private ?float $prixParPersonne = null;
 
-    #[ORM\Column(length: 50)]
+    #[ORM\Column(length: 255)]
     #[Groups(['menu:read'])]
     private ?string $description = null;
 
@@ -171,4 +173,95 @@ class Menu
 
         return $this;
     }
+
+            public static function loadValidatorMetadata(ClassMetadata $metadata): void
+    {
+        $metadata->addPropertyConstraint('titre', new Assert\NotBlank(
+            message: "Le titre du menu doit être renseigné."
+        ));
+
+        $metadata->addPropertyConstraint('titre', new Assert\Type(
+            type: 'string',
+            message: "Le titre du menu n'est pas au format requis.",
+        ));
+
+        $metadata->addPropertyConstraint('titre', new Assert\Length(
+            max:50,
+            min:1,            
+            minMessage : "Le titre du menu ne peut être vide.",
+            maxMessage : "Le titre du menu ne peut dépasser les 50 caractères.",
+        ));
+
+        $metadata->addPropertyConstraint('nombrePersonneMinimum', new Assert\NotBlank(
+            message: "Le nombre de personne minimum doit être renseigné."
+        ));
+
+        $metadata->addPropertyConstraint('nombrePersonneMinimum', new Assert\Type(
+            type: 'int',
+            message: "Le nombre de personne minimum n'est pas au format requis.",
+        ));        
+
+        $metadata->addPropertyConstraint('nombrePersonneMinimum', new Assert\GreaterThanOrEqual(
+            value: 1,
+            message: "Le nombre de personne doit être supérieur ou égal à 1."
+        ));
+
+        $metadata->addPropertyConstraint('prixParPersonne', new Assert\NotBlank(
+            message: "Le prix par personne doit être renseigné."
+        ));
+
+        $metadata->addPropertyConstraint('prixParPersonne', new Assert\Type(
+            type: 'float',
+            message: "Le prix par personne n'est pas au format requis.",
+        ));        
+
+        $metadata->addPropertyConstraint('prixParPersonne', new Assert\GreaterThanOrEqual(
+            value: 1,
+            message: "Le prix par personne doit être supérieur ou égal à 1€."
+        ));
+
+        $metadata->addPropertyConstraint('description', new Assert\NotBlank(
+            message: "La description du menu doit être renseignée."
+        ));
+
+        $metadata->addPropertyConstraint('description', new Assert\Type(
+            type: 'string',
+            message: "La description n'est pas au format requis.",
+        ));
+
+        $metadata->addPropertyConstraint('description', new Assert\Length(
+            min: 1,
+            max:255,
+            minMessage : "La description du menu ne peut être vide.",
+            maxMessage : "La description du menu ne peut dépasser les 255 caractères.",
+        ));
+
+        $metadata->addPropertyConstraint('quantiteRestante', new Assert\NotBlank(
+            message: "La quantité restante du menu doit être renseignée."
+        ));
+
+        $metadata->addPropertyConstraint('quantiteRestante', new Assert\Type(
+            type: 'int',
+            message: "La quantité restante du menu n'est pas au format requis.",
+        ));
+
+        $metadata->addPropertyConstraint('quantiteRestante', new Assert\GreaterThanOrEqual(
+            value: 0,
+            message: "La quantité restante de menu doit être supérieur ou égal à 0."
+        ));
+
+        $metadata->addPropertyConstraint('regime', new Assert\NotNull(
+            message: "Le régime du menu ne peut être nul."
+        ));
+
+        $metadata->addPropertyConstraint('theme', new Assert\NotNull(
+            message: "Le theme du menu doit être renseignée."
+        ));
+
+        $metadata->addPropertyConstraint('plat', new Assert\Count(
+            min:1,
+            minMessage : "Au moins un plat doit être renseigné.",
+        ));
+
+        }
 }
