@@ -40,8 +40,11 @@ class CommandeService
       $commande->setPrixLivraison($this->livraisonService->calculerPrixLivraison($adresse, $codePostal, $ville));
    }
 
-   public function actualiserRestitutionMateriel(): void {
-
+   public function actualiserRestitutionMateriel(Commande $commande, bool $ancienPret = false): bool | null {
+      if($commande->isPretMateriel()) {
+         return !$ancienPret ? false : $commande->isRestitutionMateriel();
+      } 
+      return null ;
    }
 
    public function verifierDisponibiliteMenu(Commande $commande, int $ancienNombresPersonnes = 0):void {

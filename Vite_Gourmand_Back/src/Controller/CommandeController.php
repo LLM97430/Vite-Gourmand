@@ -149,11 +149,7 @@ final class CommandeController extends AbstractController
             return new JsonResponse($exception->getMessage(), Response::HTTP_BAD_REQUEST, [], false);
         }
 
-        if($commande->isPretMateriel()) {
-            $commande->setRestitutionMateriel(false);
-        } else {
-            $commande->setRestitutionMateriel(null);
-        }
+        $commande->setRestitutionMateriel($this->commandeService->actualiserRestitutionMateriel($commande));
 
         // Calcul du prix du menu grâce au service compétent
         try {
@@ -297,6 +293,8 @@ final class CommandeController extends AbstractController
 
             $ancienneVille = $this->normaliser->normaliserTexte($commande->getVillePrestation());
 
+            $ancienPret = $commande->isPretMateriel();
+
             $this->manager->refresh($menu, LockMode::PESSIMISTIC_WRITE);
 
             
@@ -378,6 +376,9 @@ final class CommandeController extends AbstractController
             ) {
                 $this->commandeService->actualiserPrixLivraison($commande);
             }
+
+            $commande->setRestitutionMateriel($this->commandeService->actualiserRestitutionMateriel($commande, $ancienPret));
+
             $this->manager->persist($commande);
             $this->manager->flush();
             $this->manager->getConnection()->commit();
